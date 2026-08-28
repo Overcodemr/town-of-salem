@@ -1,0 +1,1454 @@
+<title>Town of Salem Lobby</title>
+<style id="main-style">
+  :root {
+    --bg-0: #0d0e14; --bg-1: #151723; --bg-2: #1d2032; --border: #2c2f45;
+    --gold: #d9b45f; --gold-bright: #f0cc7a; --text-0: #ece9e2; --text-1: #a9aac0;
+    --red: #b6483f; --green: #4f9a6a; --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: radial-gradient(ellipse at top, #1a1c2c 0%, var(--bg-0) 60%);
+    color: var(--text-0);
+    font-family: Georgia, 'Iowan Old Style', serif;
+    display: flex; align-items: center; justify-content: center;
+    min-height: 100vh; padding: 24px;
+  }
+  .app { width: 100%; max-width: 460px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+  .brand { text-align: center; }
+  .brand h1 { font-size: 1.9rem; letter-spacing: 0.12em; margin: 0; color: var(--gold-bright); text-shadow: 0 0 18px rgba(217,180,95,0.25); }
+  .brand h1 span { color: var(--text-1); font-size: 0.6em; text-transform: lowercase; letter-spacing: 0.05em; }
+  .tagline { margin: 6px 0 0; color: var(--text-1); font-size: 0.82rem; font-style: italic; }
+  .card { background: linear-gradient(180deg, var(--bg-1), var(--bg-2)); border: 1px solid var(--border); border-radius: var(--radius); padding: 26px; width: 100%; box-shadow: 0 20px 50px rgba(0,0,0,0.45); }
+  .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  .field span { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-1); }
+  input[type="text"] { background: var(--bg-0); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; color: var(--text-0); font-family: inherit; font-size: 1rem; outline: none; width: 100%; }
+  input[type="text"]:focus { border-color: var(--gold); }
+  .btn { width: 100%; padding: 11px 16px; border-radius: 6px; border: 1px solid transparent; font-family: inherit; font-size: 0.94rem; letter-spacing: 0.03em; cursor: pointer; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: linear-gradient(180deg, var(--gold-bright), var(--gold)); color: #241a05; font-weight: 600; }
+  .btn-secondary { background: var(--bg-0); border-color: var(--border); color: var(--text-0); }
+  .btn-ghost { background: transparent; border-color: var(--border); color: var(--text-1); }
+  .divider { display: flex; align-items: center; color: var(--text-1); font-size: 0.72rem; margin: 16px 0; text-transform: uppercase; letter-spacing: 0.08em; }
+  .divider::before, .divider::after { content: ''; flex: 1; border-bottom: 1px solid var(--border); }
+  .divider span { padding: 0 10px; }
+  .hint { color: var(--text-1); font-size: 0.76rem; margin: 8px 0 0; line-height: 1.4; }
+  .error-text { color: var(--red); font-size: 0.83rem; margin: 14px 0 0; text-align: center; }
+  .banner { border: 1px solid var(--gold); background: rgba(217,180,95,0.08); border-radius: 8px; padding: 10px 12px; font-size: 0.78rem; color: var(--gold-bright); margin-bottom: 16px; line-height: 1.4; }
+  .banner.warn { border-color: var(--red); color: #e39189; background: rgba(182,72,63,0.08); }
+  .lobby-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; gap: 10px; }
+  .label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-1); margin: 0 0 6px; }
+  .code-display { display: flex; align-items: center; gap: 8px; background: var(--bg-0); border: 1px dashed var(--gold); border-radius: 6px; padding: 8px 12px; color: var(--gold-bright); font-size: 1.3rem; font-weight: 700; letter-spacing: 0.15em; cursor: pointer; font-family: inherit; }
+  .status { font-size: 0.72rem; padding: 5px 10px; border-radius: 20px; border: 1px solid var(--border); white-space: nowrap; height: fit-content; }
+  .status-connected { color: var(--green); border-color: var(--green); }
+  .status-local { color: var(--text-1); }
+  .players-panel { background: var(--bg-0); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; min-height: 100px; }
+  .player-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .player-list li { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; background: var(--bg-2); border-radius: 6px; font-size: 0.9rem; }
+  .player-list li.self { border: 1px solid var(--gold); }
+  .host-badge { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--bg-0); background: var(--gold); padding: 2px 7px; border-radius: 10px; font-weight: 700; }
+  .lobby-actions { display: flex; flex-direction: column; gap: 10px; }
+  .footnote { color: var(--text-1); font-size: 0.72rem; text-align: center; max-width: 440px; line-height: 1.5; }
+  .link-row { display: flex; gap: 8px; margin-top: 6px; }
+  .link-row .btn { width: auto; flex: 1; }
+  .role-config { background: var(--bg-0); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; }
+  .role-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border); gap: 8px; }
+  .role-row:last-of-type { border-bottom: none; }
+  .role-row-info { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .role-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .role-name { font-size: 0.88rem; }
+  .role-faction { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-1); }
+  .role-stepper { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .stepper-btn { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-2); color: var(--text-0); font-size: 1rem; line-height: 1; cursor: pointer; }
+  .stepper-btn:hover { border-color: var(--gold); }
+  .role-count { min-width: 16px; text-align: center; font-size: 0.9rem; }
+  .role-row-villager { color: var(--text-1); font-size: 0.8rem; padding-top: 8px; }
+  .role-total-hint { font-size: 0.74rem; color: var(--text-1); margin: 8px 0 0; }
+  .your-role-card { border: 1px solid var(--gold); border-radius: 8px; padding: 16px; margin-bottom: 16px; background: rgba(217,180,95,0.06); }
+  .your-role-card .role-name-big { font-size: 1.3rem; color: var(--gold-bright); font-weight: 700; }
+  .your-role-card .role-faction-big { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; margin-left: 8px; }
+  .your-role-card .role-desc { font-size: 0.85rem; color: var(--text-0); margin: 8px 0 0; line-height: 1.5; }
+  .privacy-note { font-size: 0.72rem; color: var(--text-1); border-top: 1px dashed var(--border); margin-top: 12px; padding-top: 10px; line-height: 1.4; }
+  .role-list-summary { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 16px; }
+  .role-chip { font-size: 0.72rem; padding: 4px 9px; border-radius: 20px; border: 1px solid var(--border); background: var(--bg-0); }
+  .phase-header { display: flex; align-items: center; justify-content: space-between; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; border: 1px solid var(--border); }
+  .phase-header.phase-day { background: rgba(217,180,95,0.08); border-color: var(--gold); }
+  .phase-header.phase-night { background: rgba(60,70,120,0.15); border-color: #4a5a9a; }
+  .phase-title { font-size: 1rem; font-weight: 700; }
+  .phase-day .phase-title { color: var(--gold-bright); }
+  .phase-night .phase-title { color: #9aa8e0; }
+  .phase-timer { font-variant-numeric: tabular-nums; font-size: 1.1rem; font-weight: 700; }
+  .chat-panel { background: var(--bg-0); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 16px; overflow: hidden; }
+  .chat-log { max-height: 220px; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .chat-msg { font-size: 0.85rem; line-height: 1.4; }
+  .chat-msg .chat-name { color: var(--gold-bright); font-weight: 700; margin-right: 6px; }
+  .chat-msg.self .chat-name { color: var(--green); }
+  .chat-system { text-align: center; font-size: 0.74rem; font-style: italic; color: var(--text-1); margin: 4px 0; }
+  .chat-empty { text-align: center; font-size: 0.78rem; color: var(--text-1); font-style: italic; padding: 8px 0; }
+  .chat-form { display: flex; gap: 8px; border-top: 1px solid var(--border); padding: 10px 12px; }
+  .chat-form input[type="text"] { flex: 1; }
+  .chat-form .btn { width: auto; padding: 10px 14px; }
+  .chat-disabled-note { text-align: center; font-size: 0.76rem; color: var(--text-1); padding: 10px 12px; border-top: 1px solid var(--border); font-style: italic; }
+  .chat-panel-mafia { border-color: var(--red); }
+  .chat-panel-mafia .label { padding: 8px 12px 0; margin: 0; }
+  .chat-panel-dead { border-color: #9a7fc4; }
+  .chat-panel-dead .label { padding: 8px 12px 0; margin: 0; }
+  .player-list li.dead { opacity: 0.6; }
+  .vote-count { font-size: 0.72rem; color: var(--gold-bright); }
+  .vote-btn { flex-shrink: 0; border: 1px solid var(--border); background: var(--bg-0); color: var(--text-0); border-radius: 6px; padding: 4px 10px; font-size: 0.74rem; cursor: pointer; font-family: inherit; }
+  .vote-btn:hover { border-color: var(--red); color: var(--red); }
+  .vote-btn-active { border-color: var(--gold); color: var(--gold-bright); background: rgba(217,180,95,0.1); }
+  .vote-btn-active:hover { border-color: var(--red); color: var(--red); }
+  .night-target-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .winner-banner { text-align: center; font-size: 1.4rem; font-weight: 700; letter-spacing: 0.05em; padding: 20px 16px; border-radius: 8px; margin-bottom: 18px; border: 1px solid var(--border); }
+  .winner-banner.winner-town { background: rgba(79,154,106,0.12); border-color: var(--green); color: #7fd19c; }
+  .winner-banner.winner-mafia { background: rgba(182,72,63,0.12); border-color: var(--red); color: #e39189; }
+  .winner-banner.winner-serial_killer, .winner-banner.winner-jester { background: rgba(154,127,196,0.12); border-color: #9a7fc4; color: #c4aee8; }
+  .winner-banner.winner-draw { background: rgba(169,170,192,0.1); border-color: var(--text-1); color: var(--text-1); }
+</style>
+<div id="app"></div>
+<script id="state-json" type="application/json">{"rooms":{}}</script>
+<script id="main-script">
+(function () {
+  'use strict';
+
+  var IDENTITY_KEY = 'tos_identity_v1';
+  var PENDING_KEY = 'tos_pending_v1';
+  var DRAFT_KEY = 'tos_name_draft_v1';
+  var ROLE_CONFIG_KEY = 'tos_role_config_v1';
+  var TIMER_CONFIG_KEY = 'tos_timer_config_v1';
+  var MAX_PLAYERS = 15;
+  var MAX_NAME_LEN = 20;
+  var CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  var MAX_ATTEMPTS = 5;
+  var DAY_DURATION_SEC = 90;
+  var NIGHT_DURATION_SEC = 45;
+  var MIN_DAY_SEC = 30;
+  var MAX_DAY_SEC = 300;
+  var MIN_NIGHT_SEC = 15;
+  var MAX_NIGHT_SEC = 180;
+  var MAX_CHAT_LEN = 300;
+  var MAX_CHAT_HISTORY = 200;
+
+  function clampInt(val, min, max, fallback) {
+    var n = parseInt(val, 10);
+    if (isNaN(n)) return fallback;
+    return Math.max(min, Math.min(max, n));
+  }
+
+  // Starter role pool. VILLAGER is not listed here — it's the automatic
+  // filler for any player who isn't assigned one of these "special" roles.
+  var ROLE_DEFS = {
+    VILLAGER: { name: 'Villager', faction: 'Town', color: '#4f9a6a', desc: 'No special ability. Find the threats and vote them out by day.' },
+    SHERIFF: { name: 'Sheriff', faction: 'Town', color: '#4f9a6a', desc: 'Each night, investigate one player: you’ll learn whether they read as suspicious.' },
+    DOCTOR: { name: 'Doctor', faction: 'Town', color: '#4f9a6a', desc: 'Each night, heal one player (including yourself) to protect them from an attack.' },
+    BODYGUARD: { name: 'Bodyguard', faction: 'Town', color: '#4f9a6a', desc: 'Each night, guard one other player. If they’re attacked, you fight off the attacker and die in their place.' },
+    GODFATHER: { name: 'Godfather', faction: 'Mafia', color: '#b6483f', desc: 'Leads the Mafia. Each night, choose the Mafia’s kill target (the Mafioso’s choice wins if you disagree).' },
+    MAFIOSO: { name: 'Mafioso', faction: 'Mafia', color: '#b6483f', desc: 'Carries out the Godfather’s kill order. Each night, choose who the Mafia kills.' },
+    JESTER: { name: 'Jester', faction: 'Neutral', color: '#9a7fc4', desc: 'Wins alone if the town lynches them during the day.' },
+    SERIAL_KILLER: { name: 'Serial Killer', faction: 'Neutral', color: '#9a7fc4', desc: 'A lone killer. Each night, choose someone to murder. Wins by being the last one standing.' },
+  };
+  var ROLE_ORDER = ['SHERIFF', 'DOCTOR', 'BODYGUARD', 'GODFATHER', 'MAFIOSO', 'JESTER', 'SERIAL_KILLER'];
+
+  var state = null;
+  var identity = null;
+  var artifactNs = null;
+  var artifactChecked = false;
+  var busy = false;
+  var lastError = '';
+  var localRoleConfig = null; // host-only, unpublished draft of role counts
+  var localTimerConfig = null; // host-only, unpublished draft of day/night lengths
+  var phaseAdvancePending = false; // guards against spamming advance_phase every tick
+
+  // ---------- storage helpers ----------
+  function storageGet(key) {
+    try { return sessionStorage.getItem(key); } catch (e) { return null; }
+  }
+  function storageSet(key, val) {
+    try { sessionStorage.setItem(key, val); } catch (e) { /* ignore */ }
+  }
+  function storageRemove(key) {
+    try { sessionStorage.removeItem(key); } catch (e) { /* ignore */ }
+  }
+
+  function uuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'p-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  }
+
+  function loadIdentity() {
+    var raw = storageGet(IDENTITY_KEY);
+    if (raw) {
+      try { return JSON.parse(raw); } catch (e) { /* fall through */ }
+    }
+    var id = { playerId: uuid() };
+    storageSet(IDENTITY_KEY, JSON.stringify(id));
+    return id;
+  }
+
+  function loadRoleConfig() {
+    var raw = storageGet(ROLE_CONFIG_KEY);
+    if (raw) {
+      try {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      } catch (e) { /* fall through */ }
+    }
+    var cfg = {};
+    ROLE_ORDER.forEach(function (id) { cfg[id] = 0; });
+    return cfg;
+  }
+
+  function saveRoleConfig(cfg) {
+    storageSet(ROLE_CONFIG_KEY, JSON.stringify(cfg));
+  }
+
+  function loadTimerConfig() {
+    var raw = storageGet(TIMER_CONFIG_KEY);
+    if (raw) {
+      try {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          return {
+            daySec: clampInt(parsed.daySec, MIN_DAY_SEC, MAX_DAY_SEC, DAY_DURATION_SEC),
+            nightSec: clampInt(parsed.nightSec, MIN_NIGHT_SEC, MAX_NIGHT_SEC, NIGHT_DURATION_SEC),
+          };
+        }
+      } catch (e) { /* fall through */ }
+    }
+    return { daySec: DAY_DURATION_SEC, nightSec: NIGHT_DURATION_SEC };
+  }
+
+  function saveTimerConfig(cfg) {
+    storageSet(TIMER_CONFIG_KEY, JSON.stringify(cfg));
+  }
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  // ---------- pure state helpers ----------
+  function findMyRoom(st, playerId) {
+    var codes = Object.keys(st.rooms);
+    for (var i = 0; i < codes.length; i++) {
+      var room = st.rooms[codes[i]];
+      for (var j = 0; j < room.players.length; j++) {
+        if (room.players[j].id === playerId) return room;
+      }
+    }
+    return null;
+  }
+
+  function generateCode(st) {
+    var code;
+    do {
+      code = '';
+      for (var i = 0; i < 4; i++) code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+    } while (st.rooms[code]);
+    return code;
+  }
+
+  function sanitizeName(raw) {
+    return String(raw || '').trim().slice(0, MAX_NAME_LEN);
+  }
+
+  function cloneState(st) {
+    return JSON.parse(JSON.stringify(st));
+  }
+
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+    }
+    return a;
+  }
+
+  // Builds the full role pool (one entry per player) from a roleConfig
+  // ({roleId: count}) plus Villager filler, or returns an error string.
+  function buildRolePool(roleConfig, playerCount) {
+    var pool = [];
+    ROLE_ORDER.forEach(function (id) {
+      var n = Math.max(0, (roleConfig && roleConfig[id]) || 0);
+      for (var i = 0; i < n; i++) pool.push(id);
+    });
+    if (pool.length > playerCount) {
+      return { error: 'You’ve selected ' + pool.length + ' roles for ' + playerCount + ' player' + (playerCount === 1 ? '' : 's') + ' — remove some before starting.' };
+    }
+    var hasMafia = pool.some(function (id) { return ROLE_DEFS[id].faction === 'Mafia'; });
+    if (!hasMafia) {
+      return { error: 'Add at least one Mafia role before starting.' };
+    }
+    while (pool.length < playerCount) pool.push('VILLAGER');
+    return { pool: shuffle(pool) };
+  }
+
+  var NIGHT_ACTION_ROLES = ['SHERIFF', 'DOCTOR', 'BODYGUARD', 'GODFATHER', 'MAFIOSO', 'SERIAL_KILLER'];
+
+  // Resolves one night in place on room `r` (already a clone): applies
+  // protection vs. attacks, kills whoever ends up unprotected, reveals
+  // their role in the chat log, and records private-ish results (Sheriff's
+  // read, Doctor's save/no-save) on those players. Uses r.dayNumber as the
+  // day this is being reported on, so call it AFTER incrementing dayNumber.
+  function resolveNight(r) {
+    var living = r.players.filter(function (p) { return p.alive !== false; });
+    var actions = r.nightActions || {};
+
+    var protectedBy = {}; // targetId -> 'doctor' | 'bodyguard'
+    var bodyguardByTarget = {}; // targetId -> bodyguard's playerId
+    living.forEach(function (p) {
+      var t = actions[p.id];
+      if (!t) return;
+      if (p.role === 'DOCTOR' && !protectedBy[t]) {
+        protectedBy[t] = 'doctor';
+      } else if (p.role === 'BODYGUARD') {
+        protectedBy[t] = 'bodyguard';
+        bodyguardByTarget[t] = p.id;
+      }
+    });
+
+    var mafioso = living.filter(function (p) { return p.role === 'MAFIOSO'; })[0];
+    var godfather = living.filter(function (p) { return p.role === 'GODFATHER'; })[0];
+    var mafiaTarget = (mafioso && actions[mafioso.id]) || (godfather && actions[godfather.id]) || null;
+
+    var serialKiller = living.filter(function (p) { return p.role === 'SERIAL_KILLER'; })[0];
+    var skTarget = (serialKiller && actions[serialKiller.id]) || null;
+
+    var attackTargets = [];
+    if (mafiaTarget) attackTargets.push(mafiaTarget);
+    if (skTarget && attackTargets.indexOf(skTarget) === -1) attackTargets.push(skTarget);
+
+    var deadIds = [];
+    attackTargets.forEach(function (targetId) {
+      var protection = protectedBy[targetId];
+      if (protection === 'bodyguard') {
+        var bgId = bodyguardByTarget[targetId];
+        if (bgId && deadIds.indexOf(bgId) === -1) deadIds.push(bgId);
+      } else if (protection === 'doctor') {
+        // healed — attack fully blocked, no death
+      } else if (deadIds.indexOf(targetId) === -1) {
+        deadIds.push(targetId);
+      }
+    });
+
+    deadIds.forEach(function (id) {
+      var p = r.players.filter(function (pp) { return pp.id === id; })[0];
+      if (p) p.alive = false;
+    });
+
+    if (!r.chat) r.chat = [];
+    if (deadIds.length === 0) {
+      r.chat.push({ id: 'night-' + r.dayNumber + '-none', system: true, text: 'No one died last night.', ts: Date.now() });
+    } else {
+      deadIds.forEach(function (id) {
+        var p = r.players.filter(function (pp) { return pp.id === id; })[0];
+        if (!p) return;
+        var def = ROLE_DEFS[p.role] || ROLE_DEFS.VILLAGER;
+        r.chat.push({ id: 'night-' + r.dayNumber + '-' + id, system: true, text: p.name + ' was found dead this morning. They were the ' + def.name + '.', ts: Date.now() });
+      });
+    }
+
+    var sheriff = living.filter(function (p) { return p.role === 'SHERIFF'; })[0];
+    if (sheriff && actions[sheriff.id]) {
+      var investigated = r.players.filter(function (p) { return p.id === actions[sheriff.id]; })[0];
+      var sheriffInState = r.players.filter(function (p) { return p.id === sheriff.id; })[0];
+      if (investigated && sheriffInState) {
+        sheriffInState.lastInvestigation = {
+          day: r.dayNumber,
+          targetName: investigated.name,
+          suspicious: ROLE_DEFS[investigated.role].faction === 'Mafia',
+        };
+      }
+    }
+
+    var doctor = living.filter(function (p) { return p.role === 'DOCTOR'; })[0];
+    if (doctor && actions[doctor.id]) {
+      var healTargetId = actions[doctor.id];
+      var healTarget = r.players.filter(function (p) { return p.id === healTargetId; })[0];
+      var doctorInState = r.players.filter(function (p) { return p.id === doctor.id; })[0];
+      if (healTarget && doctorInState) {
+        var wasAttacked = attackTargets.indexOf(healTargetId) !== -1;
+        doctorInState.lastHealResult = {
+          day: r.dayNumber,
+          targetName: healTarget.name,
+          wasAttacked: wasAttacked,
+          saved: wasAttacked && protectedBy[healTargetId] === 'doctor',
+        };
+      }
+    }
+
+    r.nightActions = {};
+  }
+
+  // Checks whether the game has been decided. Returns null if it should
+  // continue, or a winner descriptor: { type: 'TOWN' | 'MAFIA' |
+  // 'SERIAL_KILLER' | 'DRAW' }. The Jester's special lynch-win is handled
+  // separately at the point of the lynch, not here — this only covers the
+  // ongoing Town vs. Mafia vs. Serial Killer struggle. A living Jester
+  // doesn't count toward or against anyone; they're along for the ride.
+  function checkWinCondition(players) {
+    var living = players.filter(function (p) { return p.alive !== false; });
+    if (living.length === 0) return { type: 'DRAW' };
+    var livingTown = living.filter(function (p) { return ROLE_DEFS[p.role].faction === 'Town'; }).length;
+    var livingMafia = living.filter(function (p) { return ROLE_DEFS[p.role].faction === 'Mafia'; }).length;
+    var livingSK = living.filter(function (p) { return p.role === 'SERIAL_KILLER'; }).length;
+
+    if (livingMafia === 0 && livingSK === 0) return { type: 'TOWN' };
+    if (livingMafia > 0 && livingMafia >= livingTown + livingSK) return { type: 'MAFIA' };
+    if (livingSK > 0 && livingTown === 0 && livingMafia === 0) return { type: 'SERIAL_KILLER' };
+    return null;
+  }
+
+  function describeWinner(winner) {
+    if (winner.type === 'TOWN') return '🏆 The Town wins! Every threat has been eliminated.';
+    if (winner.type === 'MAFIA') return '🔪 The Mafia wins! They’ve taken over the town.';
+    if (winner.type === 'SERIAL_KILLER') return '🩸 The Serial Killer wins, the last one standing.';
+    if (winner.type === 'JESTER') return '🃏 ' + winner.name + ' the Jester wins! Getting lynched was the plan all along.';
+    return '💀 Everyone is dead. No one wins.';
+  }
+
+  // Pure reducer: returns { state: newState } or { error: string }
+  function reducer(st, action) {
+    if (action.type === 'create_room') {
+      if (findMyRoom(st, action.playerId)) return { error: 'You are already in a room.' };
+      var name1 = sanitizeName(action.name);
+      if (!name1) return { error: 'Enter a name first.' };
+      var ns1 = cloneState(st);
+      var code1 = generateCode(ns1);
+      ns1.rooms[code1] = {
+        code: code1,
+        hostId: action.playerId,
+        players: [{ id: action.playerId, name: name1, lastIntentId: action.intentId }],
+        started: false,
+        createdAt: Date.now(),
+      };
+      return { state: ns1 };
+    }
+
+    if (action.type === 'join_room') {
+      if (findMyRoom(st, action.playerId)) return { error: 'You are already in a room.' };
+      var name2 = sanitizeName(action.name);
+      if (!name2) return { error: 'Enter a name first.' };
+      var code2 = String(action.code || '').toUpperCase();
+      var room2 = st.rooms[code2];
+      if (!room2) return { error: 'Room not found. Check the code and try again.' };
+      if (room2.started) return { error: 'That game has already started.' };
+      if (room2.players.length >= MAX_PLAYERS) return { error: 'That room is full.' };
+      var taken = room2.players.some(function (p) { return p.name.toLowerCase() === name2.toLowerCase(); });
+      if (taken) return { error: 'Someone in that room already has that name.' };
+      var ns2 = cloneState(st);
+      ns2.rooms[code2].players.push({ id: action.playerId, name: name2, lastIntentId: action.intentId });
+      return { state: ns2 };
+    }
+
+    if (action.type === 'leave_room') {
+      var room3 = findMyRoom(st, action.playerId);
+      if (!room3) return { state: st };
+      var ns3 = cloneState(st);
+      var r3 = ns3.rooms[room3.code];
+      r3.players = r3.players.filter(function (p) { return p.id !== action.playerId; });
+      if (r3.hostId === action.playerId) {
+        r3.hostId = r3.players.length ? r3.players[0].id : null;
+      }
+      if (r3.players.length === 0) delete ns3.rooms[room3.code];
+      return { state: ns3 };
+    }
+
+    if (action.type === 'start_game') {
+      var room4 = findMyRoom(st, action.playerId);
+      if (!room4) return { error: 'You are not in a room.' };
+      if (room4.hostId !== action.playerId) return { error: 'Only the host can start the game.' };
+      var poolResult = buildRolePool(action.roleConfig, room4.players.length);
+      if (poolResult.error) return { error: poolResult.error };
+      var dayDur4 = clampInt(action.dayDurationSec, MIN_DAY_SEC, MAX_DAY_SEC, DAY_DURATION_SEC);
+      var nightDur4 = clampInt(action.nightDurationSec, MIN_NIGHT_SEC, MAX_NIGHT_SEC, NIGHT_DURATION_SEC);
+      var ns4 = cloneState(st);
+      var r4 = ns4.rooms[room4.code];
+      r4.players.forEach(function (p, idx) {
+        p.role = poolResult.pool[idx];
+        p.alive = true;
+        delete p.lastInvestigation;
+        delete p.lastHealResult;
+      });
+      r4.roleConfig = action.roleConfig || {};
+      r4.dayDurationSec = dayDur4;
+      r4.nightDurationSec = nightDur4;
+      r4.started = true;
+      r4.phase = 'day';
+      r4.dayNumber = 1;
+      r4.phaseEndsAt = Date.now() + dayDur4 * 1000;
+      r4.chat = [];
+      r4.mafiaChat = [];
+      r4.deadChat = [];
+      r4.votes = {};
+      r4.nightActions = {};
+      r4.winner = null;
+      r4.lastIntentId = action.intentId;
+      return { state: ns4 };
+    }
+
+    if (action.type === 'play_again') {
+      var room10 = findMyRoom(st, action.playerId);
+      if (!room10 || !room10.started) return { error: 'You are not in an active game.' };
+      if (room10.phase !== 'ended') return { error: 'The game hasn’t ended yet.' };
+      if (room10.hostId !== action.playerId) return { error: 'Only the host can start a new round.' };
+      var ns10 = cloneState(st);
+      var r10 = ns10.rooms[room10.code];
+      r10.players.forEach(function (p) {
+        delete p.role;
+        delete p.alive;
+        delete p.lastInvestigation;
+        delete p.lastHealResult;
+      });
+      r10.started = false;
+      r10.phase = null;
+      r10.dayNumber = null;
+      r10.phaseEndsAt = null;
+      r10.chat = [];
+      r10.mafiaChat = [];
+      r10.deadChat = [];
+      r10.votes = {};
+      r10.nightActions = {};
+      r10.winner = null;
+      r10.lastIntentId = action.intentId;
+      return { state: ns10 };
+    }
+
+    if (action.type === 'advance_phase') {
+      var room5 = findMyRoom(st, action.playerId);
+      if (!room5 || !room5.started) return { error: 'You are not in an active game.' };
+      if (room5.phase === 'ended') return { state: st };
+      // Small grace window so a client with a slightly-fast clock can't cut a phase short.
+      if (Date.now() < room5.phaseEndsAt - 1000) return { state: st };
+      var ns5 = cloneState(st);
+      var r5 = ns5.rooms[room5.code];
+      if (!r5.chat) r5.chat = [];
+      r5.votes = {};
+      var dayDurR5 = r5.dayDurationSec || DAY_DURATION_SEC;
+      var nightDurR5 = r5.nightDurationSec || NIGHT_DURATION_SEC;
+      if (r5.phase === 'day') {
+        r5.phase = 'night';
+        r5.phaseEndsAt = Date.now() + nightDurR5 * 1000;
+        r5.nightActions = {};
+        r5.chat.push({ id: action.intentId, system: true, text: 'Night falls on Day ' + r5.dayNumber + '…', ts: Date.now() });
+      } else {
+        r5.dayNumber = (r5.dayNumber || 1) + 1;
+        resolveNight(r5);
+        var winner5 = checkWinCondition(r5.players);
+        if (winner5) {
+          r5.phase = 'ended';
+          r5.phaseEndsAt = null;
+          r5.winner = winner5;
+          r5.chat.push({ id: action.intentId + '-end', system: true, text: describeWinner(winner5), ts: Date.now() });
+        } else {
+          r5.phase = 'day';
+          r5.phaseEndsAt = Date.now() + dayDurR5 * 1000;
+          r5.chat.push({ id: action.intentId, system: true, text: 'Day ' + r5.dayNumber + ' begins.', ts: Date.now() });
+        }
+      }
+      if (r5.chat.length > MAX_CHAT_HISTORY) r5.chat = r5.chat.slice(r5.chat.length - MAX_CHAT_HISTORY);
+      r5.lastIntentId = action.intentId;
+      return { state: ns5 };
+    }
+
+    if (action.type === 'cast_vote') {
+      var room7 = findMyRoom(st, action.playerId);
+      if (!room7 || !room7.started) return { error: 'You are not in an active game.' };
+      if (room7.phase !== 'day') return { error: 'Voting only happens during the day.' };
+      var voter7 = room7.players.filter(function (p) { return p.id === action.playerId; })[0];
+      if (!voter7 || voter7.alive === false) return { error: 'The dead don’t get a vote.' };
+      if (action.targetId === action.playerId) return { error: 'You can’t vote for yourself.' };
+      var target7 = room7.players.filter(function (p) { return p.id === action.targetId; })[0];
+      if (!target7 || target7.alive === false) return { error: 'That player can’t be voted for.' };
+
+      var ns7 = cloneState(st);
+      var r7 = ns7.rooms[room7.code];
+      if (!r7.votes) r7.votes = {};
+      r7.votes[action.playerId] = action.targetId;
+
+      var livingCount7 = r7.players.filter(function (p) { return p.alive !== false; }).length;
+      var majority7 = Math.floor(livingCount7 / 2) + 1;
+      var tally7 = {};
+      Object.keys(r7.votes).forEach(function (voterId) {
+        var t = r7.votes[voterId];
+        tally7[t] = (tally7[t] || 0) + 1;
+      });
+      var lynchedId = Object.keys(tally7).filter(function (id) { return tally7[id] >= majority7; })[0];
+
+      if (lynchedId) {
+        var lynched = r7.players.filter(function (p) { return p.id === lynchedId; })[0];
+        lynched.alive = false;
+        if (!r7.chat) r7.chat = [];
+        var lynchedRoleDef = ROLE_DEFS[lynched.role] || ROLE_DEFS.VILLAGER;
+        r7.chat.push({ id: action.intentId + '-a', system: true, text: lynched.name + ' was lynched by a majority vote. They were the ' + lynchedRoleDef.name + '.', ts: Date.now() });
+        r7.votes = {};
+
+        if (lynched.role === 'JESTER') {
+          var jesterWin = { type: 'JESTER', name: lynched.name };
+          r7.phase = 'ended';
+          r7.phaseEndsAt = null;
+          r7.winner = jesterWin;
+          r7.chat.push({ id: action.intentId + '-end', system: true, text: describeWinner(jesterWin), ts: Date.now() });
+        } else {
+          var winner7 = checkWinCondition(r7.players);
+          if (winner7) {
+            r7.phase = 'ended';
+            r7.phaseEndsAt = null;
+            r7.winner = winner7;
+            r7.chat.push({ id: action.intentId + '-end', system: true, text: describeWinner(winner7), ts: Date.now() });
+          } else {
+            r7.phase = 'night';
+            r7.phaseEndsAt = Date.now() + (r7.nightDurationSec || NIGHT_DURATION_SEC) * 1000;
+            r7.nightActions = {};
+            r7.chat.push({ id: action.intentId + '-b', system: true, text: 'Night falls on Day ' + r7.dayNumber + '…', ts: Date.now() });
+          }
+        }
+        if (r7.chat.length > MAX_CHAT_HISTORY) r7.chat = r7.chat.slice(r7.chat.length - MAX_CHAT_HISTORY);
+      }
+
+      r7.lastIntentId = action.intentId;
+      return { state: ns7 };
+    }
+
+    if (action.type === 'retract_vote') {
+      var room8 = findMyRoom(st, action.playerId);
+      if (!room8 || !room8.started) return { error: 'You are not in an active game.' };
+      if (room8.phase !== 'day') return { error: 'Voting only happens during the day.' };
+      var ns8 = cloneState(st);
+      var r8 = ns8.rooms[room8.code];
+      if (!r8.votes) r8.votes = {};
+      delete r8.votes[action.playerId];
+      r8.lastIntentId = action.intentId;
+      return { state: ns8 };
+    }
+
+    if (action.type === 'submit_night_action') {
+      var room9 = findMyRoom(st, action.playerId);
+      if (!room9 || !room9.started) return { error: 'You are not in an active game.' };
+      if (room9.phase !== 'night') return { error: 'Night actions only happen at night.' };
+      var actor9 = room9.players.filter(function (p) { return p.id === action.playerId; })[0];
+      if (!actor9 || actor9.alive === false) return { error: 'The dead have no night action.' };
+      if (NIGHT_ACTION_ROLES.indexOf(actor9.role) === -1) return { error: 'Your role has no night action.' };
+      if (actor9.role !== 'DOCTOR' && action.targetId === action.playerId) return { error: 'You can’t target yourself.' };
+      var target9 = room9.players.filter(function (p) { return p.id === action.targetId; })[0];
+      if (!target9 || target9.alive === false) return { error: 'That player can’t be targeted.' };
+
+      var ns9 = cloneState(st);
+      var r9 = ns9.rooms[room9.code];
+      if (!r9.nightActions) r9.nightActions = {};
+      r9.nightActions[action.playerId] = action.targetId;
+      return { state: ns9 };
+    }
+
+    if (action.type === 'send_chat') {
+      var room6 = findMyRoom(st, action.playerId);
+      if (!room6 || !room6.started) return { error: 'You are not in an active game.' };
+      if (room6.phase !== 'day' && room6.phase !== 'ended') return { error: 'Chat is only open during the day, for now.' };
+      var sender = room6.players.filter(function (p) { return p.id === action.playerId; })[0];
+      if (!sender || sender.alive === false) return { error: 'The dead can’t speak in the living chat.' };
+      var text6 = String(action.text || '').trim().slice(0, MAX_CHAT_LEN);
+      if (!text6) return { error: 'Type something first.' };
+      var ns6 = cloneState(st);
+      var r6 = ns6.rooms[room6.code];
+      if (!r6.chat) r6.chat = [];
+      r6.chat.push({
+        id: action.intentId,
+        playerId: action.playerId,
+        name: sender ? sender.name : '?',
+        text: text6,
+        day: r6.dayNumber,
+        ts: Date.now(),
+      });
+      if (r6.chat.length > MAX_CHAT_HISTORY) r6.chat = r6.chat.slice(r6.chat.length - MAX_CHAT_HISTORY);
+      return { state: ns6 };
+    }
+
+    if (action.type === 'send_mafia_chat') {
+      var room11 = findMyRoom(st, action.playerId);
+      if (!room11 || !room11.started) return { error: 'You are not in an active game.' };
+      if (room11.phase === 'ended') return { error: 'The game has ended.' };
+      var actor11 = room11.players.filter(function (p) { return p.id === action.playerId; })[0];
+      if (!actor11 || actor11.alive === false) return { error: 'The dead can’t speak in the Mafia chat.' };
+      var actorRole11 = ROLE_DEFS[actor11.role];
+      if (!actorRole11 || actorRole11.faction !== 'Mafia') return { error: 'Only the Mafia can see this chat.' };
+      var text11 = String(action.text || '').trim().slice(0, MAX_CHAT_LEN);
+      if (!text11) return { error: 'Type something first.' };
+      var ns11 = cloneState(st);
+      var r11 = ns11.rooms[room11.code];
+      if (!r11.mafiaChat) r11.mafiaChat = [];
+      r11.mafiaChat.push({
+        id: action.intentId,
+        playerId: action.playerId,
+        name: actor11.name,
+        text: text11,
+        day: r11.dayNumber,
+        ts: Date.now(),
+      });
+      if (r11.mafiaChat.length > MAX_CHAT_HISTORY) r11.mafiaChat = r11.mafiaChat.slice(r11.mafiaChat.length - MAX_CHAT_HISTORY);
+      return { state: ns11 };
+    }
+
+    if (action.type === 'send_dead_chat') {
+      var room12 = findMyRoom(st, action.playerId);
+      if (!room12 || !room12.started) return { error: 'You are not in an active game.' };
+      if (room12.phase === 'ended') return { error: 'The game has ended.' };
+      var actor12 = room12.players.filter(function (p) { return p.id === action.playerId; })[0];
+      if (!actor12 || actor12.alive !== false) return { error: 'Only dead players can use the dead chat.' };
+      var text12 = String(action.text || '').trim().slice(0, MAX_CHAT_LEN);
+      if (!text12) return { error: 'Type something first.' };
+      var ns12 = cloneState(st);
+      var r12 = ns12.rooms[room12.code];
+      if (!r12.deadChat) r12.deadChat = [];
+      r12.deadChat.push({
+        id: action.intentId,
+        playerId: action.playerId,
+        name: actor12.name,
+        text: text12,
+        day: r12.dayNumber,
+        ts: Date.now(),
+      });
+      if (r12.deadChat.length > MAX_CHAT_HISTORY) r12.deadChat = r12.deadChat.slice(r12.deadChat.length - MAX_CHAT_HISTORY);
+      return { state: ns12 };
+    }
+
+    return { error: 'Unknown action.' };
+  }
+
+  function isIntentConfirmed(st, playerId, pending) {
+    var room = findMyRoom(st, playerId);
+    if (pending.type === 'create_room' || pending.type === 'join_room') {
+      if (!room) return false;
+      var p = room.players.filter(function (pl) { return pl.id === playerId; })[0];
+      return !!p && p.lastIntentId === pending.intentId;
+    }
+    if (pending.type === 'leave_room') return !room;
+    if (pending.type === 'start_game') return !!room && room.started === true && room.lastIntentId === pending.intentId;
+    if (pending.type === 'advance_phase') return !!room && room.lastIntentId === pending.intentId;
+    if (pending.type === 'send_chat') return !!room && !!room.chat && room.chat.some(function (m) { return m.id === pending.intentId; });
+    if (pending.type === 'send_mafia_chat') return !!room && !!room.mafiaChat && room.mafiaChat.some(function (m) { return m.id === pending.intentId; });
+    if (pending.type === 'send_dead_chat') return !!room && !!room.deadChat && room.deadChat.some(function (m) { return m.id === pending.intentId; });
+    if (pending.type === 'cast_vote' || pending.type === 'retract_vote') return !!room && room.lastIntentId === pending.intentId;
+    if (pending.type === 'submit_night_action') return !!room && !!room.nightActions && room.nightActions[playerId] === pending.payload.targetId;
+    if (pending.type === 'play_again') return !!room && room.started === false && room.lastIntentId === pending.intentId;
+    return true;
+  }
+
+  // ---------- document (re)construction for publish ----------
+  function buildFullDocument(newState) {
+    var styleTag = document.getElementById('main-style').outerHTML;
+    var scriptTag = document.getElementById('main-script').outerHTML;
+    var titleTag = document.querySelector('title').outerHTML;
+    var json = JSON.stringify(newState).replace(/</g, '\\u003c');
+    var stateTag = '<script id="state-json" type="application/json">' + json + '</' + 'script>';
+    return (
+      '<!doctype html>\n<html lang="en">\n<head>\n' +
+      '<meta charset="UTF-8" />\n<meta name="viewport" content="width=device-width, initial-scale=1.0" />\n' +
+      titleTag + '\n' + styleTag + '\n</head>\n<body>\n' +
+      '<div id="app"></div>\n' + stateTag + '\n' + scriptTag + '\n</body>\n</html>'
+    );
+  }
+
+  // ---------- rendering ----------
+  function renderApp() {
+    var app = document.getElementById('app');
+    var room = findMyRoom(state, identity.playerId);
+
+    var syncBanner = '';
+    if (artifactChecked && !artifactNs) {
+      syncBanner =
+        '<div class="banner warn">Live sync isn\'t available in this view, so actions only affect your own screen. ' +
+        'Open this artifact\'s normal claude.ai link (not a raw/standalone URL) to get real-time multiplayer.</div>';
+    }
+
+    if (!room) {
+      app.innerHTML =
+        '<header class="brand"><h1>TOWN <span>of</span> SALEM</h1>' +
+        '<p class="tagline">a homebrew build — previewable lobby</p></header>' +
+        '<section class="card">' +
+        syncBanner +
+        '<label class="field"><span>Your name</span>' +
+        '<input id="input-name" type="text" maxlength="' + MAX_NAME_LEN + '" placeholder="e.g. Sheriff Sam" autocomplete="off" /></label>' +
+        '<div>' +
+        '<button id="btn-create" class="btn btn-primary"' + (busy ? ' disabled' : '') + '>Create Room</button>' +
+        '<p class="hint">Starts a new room and gives you a code to share.</p>' +
+        '</div>' +
+        '<div class="divider"><span>or</span></div>' +
+        '<div>' +
+        '<label class="field"><span>Room code</span>' +
+        '<input id="input-code" type="text" maxlength="4" placeholder="ABCD" autocomplete="off" style="text-transform:uppercase" /></label>' +
+        '<button id="btn-join" class="btn btn-secondary"' + (busy ? ' disabled' : '') + '>Join Room</button>' +
+        '</div>' +
+        (lastError ? '<p class="error-text">' + escapeHtml(lastError) + '</p>' : '') +
+        '<p class="hint" style="margin-top:16px">Share this page\'s link with friends first — they need to be on this same page before they can join with a code.</p>' +
+        '<div class="link-row"><button id="btn-copy-link" class="btn btn-ghost">Copy page link</button></div>' +
+        '</section>' +
+        footnote();
+    } else if (!room.started) {
+      var isHost = room.hostId === identity.playerId;
+      var playersHtml = room.players.map(function (p) {
+        var self = p.id === identity.playerId;
+        return (
+          '<li class="' + (self ? 'self' : '') + '"><span>' + escapeHtml(p.name) + (self ? ' (you)' : '') + '</span>' +
+          (p.id === room.hostId ? '<span class="host-badge">Host</span>' : '') + '</li>'
+        );
+      }).join('');
+
+      var roleSectionHtml = '';
+      if (isHost) {
+        if (!localRoleConfig) localRoleConfig = loadRoleConfig();
+        var totalSpecials = ROLE_ORDER.reduce(function (sum, id) { return sum + (localRoleConfig[id] || 0); }, 0);
+        var villagerCount = Math.max(0, room.players.length - totalSpecials);
+        var roleRows = ROLE_ORDER.map(function (id) {
+          var def = ROLE_DEFS[id];
+          var count = localRoleConfig[id] || 0;
+          return (
+            '<div class="role-row"><div class="role-row-info">' +
+            '<span class="role-dot" style="background:' + def.color + '"></span>' +
+            '<span class="role-name">' + def.name + '</span>' +
+            '<span class="role-faction">' + def.faction + '</span></div>' +
+            '<div class="role-stepper">' +
+            '<button type="button" class="stepper-btn" data-role="' + id + '" data-delta="-1">−</button>' +
+            '<span class="role-count">' + count + '</span>' +
+            '<button type="button" class="stepper-btn" data-role="' + id + '" data-delta="1">+</button>' +
+            '</div></div>'
+          );
+        }).join('');
+        roleSectionHtml =
+          '<div class="role-config" id="role-config-panel"><p class="label">Role List (you choose — Villager fills the rest)</p>' +
+          roleRows +
+          '<div class="role-row role-row-villager"><span>Villager (auto-fill)</span><span>' + villagerCount + '</span></div>' +
+          '</div>' +
+          '<p class="role-total-hint">Special roles: ' + totalSpecials + ' / ' + room.players.length + ' players</p>';
+      } else {
+        roleSectionHtml = '<p class="hint">The host is choosing the role list. You’ll see your role once the game starts.</p>';
+      }
+
+      var timerSectionHtml = '';
+      if (isHost) {
+        if (!localTimerConfig) localTimerConfig = loadTimerConfig();
+        timerSectionHtml =
+          '<div class="role-config" id="timer-config-panel"><p class="label">Timers</p>' +
+          '<div class="role-row"><div class="role-row-info"><span class="role-name">Day length</span></div>' +
+          '<div class="role-stepper"><button type="button" class="stepper-btn" data-timer="day" data-delta="-15">−</button>' +
+          '<span class="role-count">' + localTimerConfig.daySec + 's</span>' +
+          '<button type="button" class="stepper-btn" data-timer="day" data-delta="15">+</button></div></div>' +
+          '<div class="role-row"><div class="role-row-info"><span class="role-name">Night length</span></div>' +
+          '<div class="role-stepper"><button type="button" class="stepper-btn" data-timer="night" data-delta="-15">−</button>' +
+          '<span class="role-count">' + localTimerConfig.nightSec + 's</span>' +
+          '<button type="button" class="stepper-btn" data-timer="night" data-delta="15">+</button></div></div>' +
+          '</div>';
+      } else {
+        timerSectionHtml = '<p class="hint">The host also sets how long each day and night phase lasts.</p>';
+      }
+
+      app.innerHTML =
+        '<header class="brand"><h1>TOWN <span>of</span> SALEM</h1></header>' +
+        '<section class="card">' +
+        syncBanner +
+        '<div class="lobby-header">' +
+        '<div><p class="label">Room Code</p>' +
+        '<button id="btn-copy-code" class="code-display" title="Click to copy">' + escapeHtml(room.code) + '</button></div>' +
+        '<div class="status ' + (artifactNs ? 'status-connected' : 'status-local') + '">' + (artifactNs ? 'Live' : 'Local preview') + '</div>' +
+        '</div>' +
+        '<div class="players-panel"><p class="label">Players (' + room.players.length + '/' + MAX_PLAYERS + ')</p>' +
+        '<ul class="player-list">' + playersHtml + '</ul></div>' +
+        roleSectionHtml +
+        timerSectionHtml +
+        '<div class="lobby-actions" style="margin-top:16px">' +
+        (isHost
+          ? '<button id="btn-start" class="btn btn-primary"' + (busy ? ' disabled' : '') + '>Start Game</button>'
+          : '<p class="hint">Waiting for the host to start the game…</p>') +
+        '<button id="btn-leave" class="btn btn-ghost"' + (busy ? ' disabled' : '') + '>Leave Room</button>' +
+        '</div>' +
+        (lastError ? '<p class="error-text">' + escapeHtml(lastError) + '</p>' : '') +
+        '</section>' +
+        footnote();
+    } else if (room.phase === 'ended') {
+      var isHostEnd = room.hostId === identity.playerId;
+      var winner = room.winner || { type: 'DRAW' };
+      var winnerClass = 'winner-' + winner.type.toLowerCase();
+      var winnerHeadline = describeWinnerHeadline(winner);
+
+      var revealHtml = room.players.map(function (p) {
+        var def = ROLE_DEFS[p.role] || ROLE_DEFS.VILLAGER;
+        var self = p.id === identity.playerId;
+        var isDead = p.alive === false;
+        return (
+          '<li class="' + (self ? 'self' : '') + (isDead ? ' dead' : '') + '"><span>' +
+          (isDead ? '💀 <s>' : '') + escapeHtml(p.name) + (self ? ' (you)' : '') + (isDead ? '</s>' : '') +
+          ' <span class="hint" style="margin:0">— ' + def.name + ' (' + def.faction + ')</span></span></li>'
+        );
+      }).join('');
+
+      var endChatEntries = room.chat || [];
+      var endChatHtml = endChatEntries.length
+        ? endChatEntries.map(function (m) {
+            if (m.system) return '<div class="chat-system">— ' + escapeHtml(m.text) + ' —</div>';
+            var self = m.playerId === identity.playerId;
+            return '<div class="chat-msg' + (self ? ' self' : '') + '"><span class="chat-name">' + escapeHtml(m.name) + ':</span><span class="chat-text">' + escapeHtml(m.text) + '</span></div>';
+          }).join('')
+        : '<div class="chat-empty">No messages yet.</div>';
+
+      app.innerHTML =
+        '<header class="brand"><h1>TOWN <span>of</span> SALEM</h1></header>' +
+        '<section class="card">' +
+        syncBanner +
+        '<div class="winner-banner ' + winnerClass + '">' + winnerHeadline + '</div>' +
+        '<p class="label">Final Reveal</p>' +
+        '<div class="players-panel"><ul class="player-list">' + revealHtml + '</ul></div>' +
+        '<div class="chat-panel"><div class="chat-log" id="chat-log">' + endChatHtml + '</div>' +
+        '<div class="chat-form"><input id="input-chat" type="text" maxlength="' + MAX_CHAT_LEN + '" placeholder="Say something…" autocomplete="off" />' +
+        '<button id="btn-send-chat" class="btn btn-primary"' + (busy ? ' disabled' : '') + '>Send</button></div></div>' +
+        (isHostEnd
+          ? '<button id="btn-play-again" class="btn btn-primary"' + (busy ? ' disabled' : '') + '>Play Again</button>'
+          : '<p class="hint">Waiting for the host to start a new round with the same players…</p>') +
+        '<button id="btn-leave" class="btn btn-ghost"' + (busy ? ' disabled' : '') + '>Leave Game</button>' +
+        (lastError ? '<p class="error-text">' + escapeHtml(lastError) + '</p>' : '') +
+        '</section>' +
+        footnote();
+    } else {
+      var me = room.players.filter(function (p) { return p.id === identity.playerId; })[0];
+      var myRoleId = (me && me.role) || 'VILLAGER';
+      var myRoleDef = ROLE_DEFS[myRoleId];
+
+      var roleCounts = {};
+      room.players.forEach(function (p) {
+        var rid = p.role || 'VILLAGER';
+        roleCounts[rid] = (roleCounts[rid] || 0) + 1;
+      });
+      var roleListHtml = Object.keys(roleCounts).sort().map(function (id) {
+        var def = ROLE_DEFS[id];
+        return '<span class="role-chip">' + def.name + ' × ' + roleCounts[id] + '</span>';
+      }).join('');
+
+      var phase = room.phase || 'day';
+      var phaseLabel = (phase === 'day' ? 'Day ' + (room.dayNumber || 1) : 'Night ' + (room.dayNumber || 1));
+      var remainingMs = Math.max(0, (room.phaseEndsAt || Date.now()) - Date.now());
+      var amIAlive = !!me && me.alive !== false;
+      var votes = room.votes || {};
+      var myVoteTarget = votes[identity.playerId];
+      var livingCount = room.players.filter(function (p) { return p.alive !== false; }).length;
+      var majorityNeeded = Math.floor(livingCount / 2) + 1;
+      var voteTally = {};
+      Object.keys(votes).forEach(function (voterId) { voteTally[votes[voterId]] = (voteTally[votes[voterId]] || 0) + 1; });
+
+      var hasNightAction = !!me && NIGHT_ACTION_ROLES.indexOf(myRoleId) !== -1;
+      var myNightTarget = (room.nightActions || {})[identity.playerId];
+      var mafiaTeammate = null;
+      if (myRoleId === 'GODFATHER' || myRoleId === 'MAFIOSO') {
+        mafiaTeammate = room.players.filter(function (p) {
+          return p.id !== identity.playerId && p.alive !== false && (p.role === 'GODFATHER' || p.role === 'MAFIOSO');
+        })[0] || null;
+      }
+
+      var nightActionHtml = '';
+      if (phase === 'night' && amIAlive) {
+        if (mafiaTeammate) {
+          nightActionHtml += '<div class="banner">Your fellow Mafia: <strong>' + escapeHtml(mafiaTeammate.name) + '</strong> (' + ROLE_DEFS[mafiaTeammate.role].name + ')</div>';
+        }
+        if (hasNightAction) {
+          var targetOptions = room.players.filter(function (p) {
+            return p.alive !== false && (myRoleId === 'DOCTOR' || p.id !== identity.playerId);
+          });
+          var targetButtons = targetOptions.map(function (p) {
+            var selected = myNightTarget === p.id;
+            return '<button type="button" class="vote-btn' + (selected ? ' vote-btn-active' : '') + '" data-night-target="' + p.id + '">' +
+              escapeHtml(p.name) + (p.id === identity.playerId ? ' (yourself)' : '') + (selected ? ' ✓' : '') + '</button>';
+          }).join('');
+          nightActionHtml +=
+            '<div class="role-config"><p class="label">Night Action — ' + myRoleDef.name + '</p>' +
+            '<p class="hint" style="margin-top:0">' + escapeHtml(myRoleDef.desc) + '</p>' +
+            '<div class="night-target-list">' + targetButtons + '</div>' +
+            (myNightTarget ? '<p class="hint">Locked in on <strong>' + escapeHtml((room.players.filter(function(p){return p.id===myNightTarget;})[0]||{}).name || '?') + '</strong> — pick someone else to change your mind.</p>' : '<p class="hint">Pick a target before the timer runs out, or you\'ll do nothing tonight.</p>') +
+            '</div>';
+        } else {
+          nightActionHtml += '<p class="hint">Your role has no night action. Get some sleep.</p>';
+        }
+      }
+
+      var nightReportHtml = '';
+      if (phase === 'day' && me) {
+        if (me.lastInvestigation && me.lastInvestigation.day === room.dayNumber) {
+          nightReportHtml += '<div class="banner">🔍 Last night you investigated <strong>' + escapeHtml(me.lastInvestigation.targetName) + '</strong>: ' +
+            (me.lastInvestigation.suspicious ? '<strong style="color:var(--red)">suspicious</strong>.' : 'not suspicious.') + '</div>';
+        }
+        if (me.lastHealResult && me.lastHealResult.day === room.dayNumber) {
+          var hr = me.lastHealResult;
+          var hrText = hr.wasAttacked
+            ? (hr.saved ? 'they were attacked and you saved them!' : 'they were attacked and you couldn’t save them.')
+            : 'they weren’t attacked last night.';
+          nightReportHtml += '<div class="banner">💉 Last night you healed <strong>' + escapeHtml(hr.targetName) + '</strong> — ' + hrText + '</div>';
+        }
+      }
+
+      var chatEntries = room.chat || [];
+      var chatHtml = chatEntries.length
+        ? chatEntries.map(function (m) {
+            if (m.system) return '<div class="chat-system">— ' + escapeHtml(m.text) + ' —</div>';
+            var self = m.playerId === identity.playerId;
+            return (
+              '<div class="chat-msg' + (self ? ' self' : '') + '">' +
+              '<span class="chat-name">' + escapeHtml(m.name) + ':</span>' +
+              '<span class="chat-text">' + escapeHtml(m.text) + '</span></div>'
+            );
+          }).join('')
+        : '<div class="chat-empty">No messages yet — say hello.</div>';
+
+      var chatFormHtml;
+      if (!amIAlive) {
+        chatFormHtml = '<p class="chat-disabled-note">You’re dead — you can still watch, but you can’t chat here. Use Dead Chat below.</p>';
+      } else if (phase === 'day') {
+        chatFormHtml = '<div class="chat-form"><input id="input-chat" type="text" maxlength="' + MAX_CHAT_LEN + '" placeholder="Say something…" autocomplete="off" />' +
+          '<button id="btn-send-chat" class="btn btn-primary"' + (busy ? ' disabled' : '') + '>Send</button></div>';
+      } else {
+        chatFormHtml = '<p class="chat-disabled-note">Chat opens again when the sun comes up.</p>';
+      }
+
+      var isMafiaAlive = !!me && amIAlive && myRoleDef.faction === 'Mafia';
+      var mafiaPanelHtml = '';
+      if (isMafiaAlive) {
+        var mafiaChatEntries = room.mafiaChat || [];
+        var mafiaChatHtml = mafiaChatEntries.length
+          ? mafiaChatEntries.map(function (m) {
+              var self = m.playerId === identity.playerId;
+              return (
+                '<div class="chat-msg' + (self ? ' self' : '') + '">' +
+                '<span class="chat-name">' + escapeHtml(m.name) + ':</span>' +
+                '<span class="chat-text">' + escapeHtml(m.text) + '</span></div>'
+              );
+            }).join('')
+          : '<div class="chat-empty">No messages yet — coordinate with your fellow Mafia.</div>';
+        mafiaPanelHtml =
+          '<div class="chat-panel chat-panel-mafia"><p class="label">🔪 Mafia Chat (private to the Mafia)</p>' +
+          '<div class="chat-log" id="mafia-chat-log">' + mafiaChatHtml + '</div>' +
+          '<div class="chat-form"><input id="input-mafia-chat" type="text" maxlength="' + MAX_CHAT_LEN + '" placeholder="Talk to your fellow Mafia…" autocomplete="off" />' +
+          '<button id="btn-send-mafia-chat" class="btn btn-primary"' + (busy ? ' disabled' : '') + '>Send</button></div></div>';
+      }
+
+      var deadPanelHtml = '';
+      if (!amIAlive) {
+        var deadChatEntries = room.deadChat || [];
+        var deadChatHtml = deadChatEntries.length
+          ? deadChatEntries.map(function (m) {
+              var self = m.playerId === identity.playerId;
+              return (
+                '<div class="chat-msg' + (self ? ' self' : '') + '">' +
+                '<span class="chat-name">' + escapeHtml(m.name) + ':</span>' +
+                '<span class="chat-text">' + escapeHtml(m.text) + '</span></div>'
+              );
+            }).join('')
+          : '<div class="chat-empty">No messages yet — the dead can talk freely here.</div>';
+        deadPanelHtml =
+          '<div class="chat-panel chat-panel-dead"><p class="label">💀 Dead Chat (only dead players see this)</p>' +
+          '<div class="chat-log" id="dead-chat-log">' + deadChatHtml + '</div>' +
+          '<div class="chat-form"><input id="input-dead-chat" type="text" maxlength="' + MAX_CHAT_LEN + '" placeholder="Talk to fellow dead players…" autocomplete="off" />' +
+          '<button id="btn-send-dead-chat" class="btn btn-primary"' + (busy ? ' disabled' : '') + '>Send</button></div></div>';
+      }
+
+      var playersVoteHtml = room.players.map(function (p) {
+        var self = p.id === identity.playerId;
+        var isDead = p.alive === false;
+        var count = voteTally[p.id] || 0;
+        var nameHtml = escapeHtml(p.name) + (self ? ' (you)' : '');
+        if (isDead) {
+          var deadRoleDef = ROLE_DEFS[p.role] || ROLE_DEFS.VILLAGER;
+          return '<li class="dead"><span>💀 <s>' + nameHtml + '</s> <span class="hint" style="margin:0">— was the ' + deadRoleDef.name + '</span></span></li>';
+        }
+        var voteControls = '';
+        if (phase === 'day' && amIAlive && !self) {
+          if (myVoteTarget === p.id) {
+            voteControls = '<button type="button" class="vote-btn vote-btn-active" data-action="retract">Voted ✓</button>';
+          } else {
+            voteControls = '<button type="button" class="vote-btn" data-action="vote" data-target="' + p.id + '">Vote</button>';
+          }
+        }
+        return (
+          '<li class="' + (self ? 'self' : '') + '"><span>' + nameHtml +
+          (count > 0 ? ' <span class="vote-count">(' + count + ' vote' + (count === 1 ? '' : 's') + ')</span>' : '') +
+          '</span>' +
+          (p.id === room.hostId ? '<span class="host-badge">Host</span>' : '') +
+          voteControls +
+          '</li>'
+        );
+      }).join('');
+
+      app.innerHTML =
+        '<header class="brand"><h1>TOWN <span>of</span> SALEM</h1></header>' +
+        '<section class="card">' +
+        syncBanner +
+        '<div class="phase-header phase-' + phase + '">' +
+        '<span class="phase-title">' + (phase === 'day' ? '☀' : '☾') + ' ' + phaseLabel + '</span>' +
+        '<span class="phase-timer" id="phase-timer">' + formatCountdown(remainingMs) + '</span>' +
+        '</div>' +
+        '<div class="your-role-card">' +
+        '<p class="label">Your Role</p>' +
+        '<span class="role-name-big">' + myRoleDef.name + '</span>' +
+        '<span class="role-faction-big" style="color:' + myRoleDef.color + '">' + myRoleDef.faction + '</span>' +
+        '<p class="role-desc">' + escapeHtml(myRoleDef.desc) + '</p>' +
+        '<p class="privacy-note">⚠ About privacy: this preview keeps everyone’s role in this page’s shared data so it can restore your role after a reload. ' +
+        'It isn’t rendered to other players, but this build has no real backend, so a technically curious player could look it up via their browser’s dev tools. ' +
+        'Fine for a casual game on the honor system — the self-hosted server version keeps roles genuinely private.</p>' +
+        '</div>' +
+        '<p class="label">Roles in this game</p>' +
+        '<div class="role-list-summary">' + roleListHtml + '</div>' +
+        (!amIAlive ? '<div class="banner warn">You’ve been eliminated. You can keep watching, but you can’t vote, chat, or act anymore.</div>' : '') +
+        nightReportHtml +
+        nightActionHtml +
+        '<div class="chat-panel"><div class="chat-log" id="chat-log">' + chatHtml + '</div>' + chatFormHtml + '</div>' +
+        mafiaPanelHtml +
+        deadPanelHtml +
+        (phase === 'day' ? '<p class="hint">Majority to lynch right now: ' + majorityNeeded + ' of ' + livingCount + ' living players.</p>' : '') +
+        '<div class="players-panel"><p class="label">Players</p><ul class="player-list">' + playersVoteHtml + '</ul></div>' +
+        '<button id="btn-leave" class="btn btn-ghost"' + (busy ? ' disabled' : '') + '>Leave Game</button>' +
+        (lastError ? '<p class="error-text">' + escapeHtml(lastError) + '</p>' : '') +
+        '</section>' +
+        footnote();
+    }
+
+    ['chat-log', 'mafia-chat-log', 'dead-chat-log'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.scrollTop = el.scrollHeight;
+    });
+
+    wireEvents(room);
+  }
+
+  function describeWinnerHeadline(winner) {
+    if (winner.type === 'TOWN') return '🏆 TOWN WINS';
+    if (winner.type === 'MAFIA') return '🔪 MAFIA WINS';
+    if (winner.type === 'SERIAL_KILLER') return '🩸 THE SERIAL KILLER WINS';
+    if (winner.type === 'JESTER') return '🃏 ' + escapeHtml(winner.name).toUpperCase() + ' THE JESTER WINS';
+    return '💀 NO ONE WINS';
+  }
+
+  function formatCountdown(ms) {
+    var totalSec = Math.max(0, Math.ceil(ms / 1000));
+    var m = Math.floor(totalSec / 60);
+    var s = totalSec % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  // Called once a second. Updates the visible countdown in place (no full
+  // re-render, so it doesn't disrupt whatever the player is mid-typing in
+  // chat) and triggers a phase change once the clock runs out.
+  function tickPhase() {
+    if (!state || !identity) return;
+    var room = findMyRoom(state, identity.playerId);
+    if (!room || !room.started || !room.phaseEndsAt) return;
+
+    var remaining = room.phaseEndsAt - Date.now();
+    var timerEl = document.getElementById('phase-timer');
+    if (timerEl) timerEl.textContent = formatCountdown(remaining);
+
+    if (remaining <= 0 && !phaseAdvancePending) {
+      phaseAdvancePending = true;
+      performAction('advance_phase', {});
+    }
+  }
+
+  function footnote() {
+    return (
+      '<p class="footnote">Everyone open on this exact artifact page sees updates live as they happen — ' +
+      'no refresh needed. Closing your tab doesn’t remove you from a room yet; use “Leave Room”.</p>'
+    );
+  }
+
+  function wireEvents(room) {
+    var byId = function (id) { return document.getElementById(id); };
+
+    if (!room) {
+      var nameInput = byId('input-name');
+      var codeInput = byId('input-code');
+      var draft = storageGet(DRAFT_KEY);
+      if (draft && nameInput) nameInput.value = draft;
+      if (nameInput) {
+        nameInput.addEventListener('input', function () { storageSet(DRAFT_KEY, nameInput.value); });
+        nameInput.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') { if (codeInput.value.trim()) byId('btn-join').click(); else byId('btn-create').click(); }
+        });
+      }
+      if (codeInput) {
+        codeInput.addEventListener('input', function () { codeInput.value = codeInput.value.toUpperCase(); });
+        codeInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') byId('btn-join').click(); });
+      }
+      var createBtn = byId('btn-create');
+      if (createBtn) createBtn.addEventListener('click', function () {
+        var name = (nameInput.value || '').trim();
+        if (!name) { lastError = 'Enter a name first.'; renderApp(); return; }
+        performAction('create_room', { name: name });
+      });
+      var joinBtn = byId('btn-join');
+      if (joinBtn) joinBtn.addEventListener('click', function () {
+        var name = (nameInput.value || '').trim();
+        var code = (codeInput.value || '').trim().toUpperCase();
+        if (!name) { lastError = 'Enter a name first.'; renderApp(); return; }
+        if (code.length !== 4) { lastError = 'Room codes are 4 characters.'; renderApp(); return; }
+        performAction('join_room', { name: name, code: code });
+      });
+      var copyLinkBtn = byId('btn-copy-link');
+      if (copyLinkBtn) copyLinkBtn.addEventListener('click', function () {
+        copyText(location.href, copyLinkBtn, 'Copy page link');
+      });
+      return;
+    }
+
+    var copyCodeBtn = byId('btn-copy-code');
+    if (copyCodeBtn) copyCodeBtn.addEventListener('click', function () {
+      copyText(room.code, copyCodeBtn, room.code);
+    });
+
+    var isHostNow = room.hostId === identity.playerId;
+
+    if (!room.started && isHostNow) {
+      var roleConfigEl = byId('role-config-panel');
+      if (roleConfigEl) {
+        roleConfigEl.addEventListener('click', function (e) {
+          var btn = e.target.closest ? e.target.closest('.stepper-btn') : null;
+          if (!btn) return;
+          var roleId = btn.getAttribute('data-role');
+          var delta = parseInt(btn.getAttribute('data-delta'), 10);
+          if (!localRoleConfig) localRoleConfig = loadRoleConfig();
+          var next = Math.max(0, (localRoleConfig[roleId] || 0) + delta);
+          localRoleConfig[roleId] = next;
+          saveRoleConfig(localRoleConfig);
+          renderApp();
+        });
+      }
+
+      var timerConfigEl = byId('timer-config-panel');
+      if (timerConfigEl) {
+        timerConfigEl.addEventListener('click', function (e) {
+          var btn = e.target.closest ? e.target.closest('.stepper-btn') : null;
+          if (!btn) return;
+          var timerType = btn.getAttribute('data-timer');
+          var delta = parseInt(btn.getAttribute('data-delta'), 10);
+          if (!localTimerConfig) localTimerConfig = loadTimerConfig();
+          if (timerType === 'day') {
+            localTimerConfig.daySec = clampInt(localTimerConfig.daySec + delta, MIN_DAY_SEC, MAX_DAY_SEC, DAY_DURATION_SEC);
+          } else {
+            localTimerConfig.nightSec = clampInt(localTimerConfig.nightSec + delta, MIN_NIGHT_SEC, MAX_NIGHT_SEC, NIGHT_DURATION_SEC);
+          }
+          saveTimerConfig(localTimerConfig);
+          renderApp();
+        });
+      }
+    }
+
+    var startBtn = byId('btn-start');
+    if (startBtn) startBtn.addEventListener('click', function () {
+      if (!localRoleConfig) localRoleConfig = loadRoleConfig();
+      if (!localTimerConfig) localTimerConfig = loadTimerConfig();
+      var precheck = buildRolePool(localRoleConfig, room.players.length);
+      if (precheck.error) { lastError = precheck.error; renderApp(); return; }
+      performAction('start_game', {
+        roleConfig: localRoleConfig,
+        dayDurationSec: localTimerConfig.daySec,
+        nightDurationSec: localTimerConfig.nightSec,
+      });
+    });
+
+    var playAgainBtn = byId('btn-play-again');
+    if (playAgainBtn) playAgainBtn.addEventListener('click', function () {
+      performAction('play_again', {});
+    });
+
+    var leaveBtn = byId('btn-leave');
+    if (leaveBtn) leaveBtn.addEventListener('click', function () {
+      storageRemove(DRAFT_KEY);
+      performAction('leave_room', {});
+    });
+
+    var chatInput = byId('input-chat');
+    var sendChatBtn = byId('btn-send-chat');
+    if (chatInput && sendChatBtn) {
+      var doSend = function () {
+        var text = chatInput.value.trim();
+        if (!text) return;
+        performAction('send_chat', { text: text });
+      };
+      sendChatBtn.addEventListener('click', doSend);
+      chatInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') doSend();
+      });
+    }
+
+    var mafiaChatInput = byId('input-mafia-chat');
+    var sendMafiaChatBtn = byId('btn-send-mafia-chat');
+    if (mafiaChatInput && sendMafiaChatBtn) {
+      var doSendMafia = function () {
+        var text = mafiaChatInput.value.trim();
+        if (!text) return;
+        performAction('send_mafia_chat', { text: text });
+      };
+      sendMafiaChatBtn.addEventListener('click', doSendMafia);
+      mafiaChatInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') doSendMafia();
+      });
+    }
+
+    var deadChatInput = byId('input-dead-chat');
+    var sendDeadChatBtn = byId('btn-send-dead-chat');
+    if (deadChatInput && sendDeadChatBtn) {
+      var doSendDead = function () {
+        var text = deadChatInput.value.trim();
+        if (!text) return;
+        performAction('send_dead_chat', { text: text });
+      };
+      sendDeadChatBtn.addEventListener('click', doSendDead);
+      deadChatInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') doSendDead();
+      });
+    }
+
+    if (room.started) {
+      var playerListEl = document.querySelector('.players-panel .player-list');
+      if (playerListEl) {
+        playerListEl.addEventListener('click', function (e) {
+          var btn = e.target.closest ? e.target.closest('.vote-btn') : null;
+          if (!btn) return;
+          var actionType = btn.getAttribute('data-action');
+          if (actionType === 'vote') {
+            performAction('cast_vote', { targetId: btn.getAttribute('data-target') });
+          } else if (actionType === 'retract') {
+            performAction('retract_vote', {});
+          }
+        });
+      }
+
+      var nightTargetListEl = document.querySelector('.night-target-list');
+      if (nightTargetListEl) {
+        nightTargetListEl.addEventListener('click', function (e) {
+          var btn = e.target.closest ? e.target.closest('[data-night-target]') : null;
+          if (!btn) return;
+          performAction('submit_night_action', { targetId: btn.getAttribute('data-night-target') });
+        });
+      }
+    }
+  }
+
+  function copyText(text, btn, resetLabel) {
+    var done = function () {
+      var original = btn.textContent;
+      btn.textContent = 'Copied!';
+      setTimeout(function () { btn.textContent = original; }, 1200);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () {});
+    }
+  }
+
+  // ---------- action pipeline ----------
+  function performAction(type, payload, attempt) {
+    attempt = attempt || 0;
+    var intentId = uuid();
+    var action = Object.assign({ type: type, playerId: identity.playerId, intentId: intentId }, payload);
+    var result = reducer(state, action);
+
+    if (result.error) {
+      lastError = result.error;
+      storageRemove(PENDING_KEY);
+      renderApp();
+      return;
+    }
+
+    lastError = '';
+    storageSet(PENDING_KEY, JSON.stringify({ intentId: intentId, type: type, payload: payload, attempt: attempt }));
+
+    if (!artifactNs) {
+      // Degraded local-only mode: apply immediately, no cross-viewer sync.
+      // (No page reload happens here, unlike the real publish path, so
+      // reset the phase-advance guard ourselves or the next phase's timer
+      // would never be allowed to fire.)
+      state = result.state;
+      phaseAdvancePending = false;
+      storageRemove(PENDING_KEY);
+      renderApp();
+      return;
+    }
+
+    busy = true;
+    renderApp();
+
+    artifactNs.publish(buildFullDocument(result.state)).then(
+      function () {
+        // Success: the runtime reloads this view to the new version.
+        // Nothing else to do here.
+      },
+      function (err) {
+        busy = false;
+        phaseAdvancePending = false;
+        var code = err && err.code;
+        if (code === 'conflict') {
+          // The runtime is already reloading this view to the winning version.
+          return;
+        }
+        if (code === 'not_writer' || code === 'not_granted') {
+          storageRemove(PENDING_KEY);
+          lastError = 'This view is read-only, so it can’t save changes. Ask whoever shared this link to grant edit access.';
+          renderApp();
+          return;
+        }
+        if (code === 'rate_limited') {
+          lastError = 'Too many actions at once — wait a moment and try again.';
+          storageRemove(PENDING_KEY);
+          renderApp();
+          return;
+        }
+        storageRemove(PENDING_KEY);
+        lastError = (err && err.message) || 'Something went wrong saving that. Try again.';
+        renderApp();
+      }
+    );
+  }
+
+  function reapplyPendingIfNeeded() {
+    var raw = storageGet(PENDING_KEY);
+    if (!raw) return;
+    var pending;
+    try { pending = JSON.parse(raw); } catch (e) { storageRemove(PENDING_KEY); return; }
+
+    if (isIntentConfirmed(state, identity.playerId, pending)) {
+      storageRemove(PENDING_KEY);
+      return;
+    }
+
+    var attempt = (pending.attempt || 0) + 1;
+    if (attempt > MAX_ATTEMPTS) {
+      storageRemove(PENDING_KEY);
+      lastError = 'That action kept losing a race with other players’ actions. Please try again.';
+      return;
+    }
+    storageRemove(PENDING_KEY);
+    performAction(pending.type, pending.payload, attempt);
+  }
+
+  // ---------- boot ----------
+  function boot() {
+    identity = loadIdentity();
+    var raw = document.getElementById('state-json').textContent;
+    try { state = JSON.parse(raw); } catch (e) { state = { rooms: {} }; }
+    if (!state || typeof state !== 'object') state = { rooms: {} };
+    if (!state.rooms) state.rooms = {};
+
+    reapplyPendingIfNeeded();
+    renderApp();
+    setInterval(tickPhase, 1000);
+
+    if (window.claude && typeof window.claude.use === 'function') {
+      window.claude.use('artifact').then(function (ns) {
+        artifactNs = ns;
+        artifactChecked = true;
+        renderApp();
+      });
+    } else {
+      artifactChecked = true;
+      renderApp();
+    }
+  }
+
+  boot();
+})();
+</script>
