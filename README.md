@@ -48,6 +48,29 @@ For auto-restart on file changes during development:
 npm run dev
 ```
 
+## Deploying it for real (Render)
+
+The server is zero-dependency and already reads `process.env.PORT`, so it
+deploys as-is — no code changes needed. A `render.yaml` at the repo root
+describes the service for [Render](https://render.com)'s free tier:
+
+1. Push this repo to GitHub (already done if you're reading this from there).
+2. On Render, click **New +** → **Blueprint**, connect this GitHub repo, and
+   Render will read `render.yaml` and set everything up automatically
+   (free plan, `server/` as the root, `npm install` then `npm start`).
+   No credit card required.
+3. Once it deploys, Render gives you a public URL like
+   `https://town-of-salem.onrender.com` — that's the link to share with
+   friends. The one WebSocket server serves both the game logic and the
+   `client/` static files, so there's nothing else to deploy separately.
+
+The free tier spins the service down after ~15 minutes of no traffic, so
+the first person to open the link after a quiet spell will wait 30–60
+seconds for it to wake back up — everyone after that connects instantly
+until it goes quiet again. Fine for a casual game with friends; if that
+cold-start delay is annoying, a paid Render plan (or moving to Fly.io)
+removes it.
+
 ## Project layout
 
 ```
