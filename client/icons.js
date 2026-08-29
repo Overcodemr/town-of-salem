@@ -11,50 +11,78 @@
     return '<svg viewBox="' + (viewBox || '0 0 24 24') + '" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + inner + '</svg>';
   }
 
-  // A hooded, cloaked silhouette — the generic townsperson, used for the
-  // Villager role and as the default player-list avatar.
-  var FIGURE = svg(
-    '<circle cx="12" cy="7.2" r="3.3" fill="currentColor"/>' +
-    '<path d="M5 20.5c0-4.2 3.1-7 7-7s7 2.8 7 7" fill="currentColor"/>'
-  );
+  // Every role is drawn as a bust portrait — a shared head-and-shoulders
+  // silhouette with role-specific headwear, a mask, or an emblem laid on
+  // top, so each role reads as a little character rather than a generic
+  // glyph. Cutout details (eyes, visor slits, creases) punch through to
+  // var(--bg-0) the same way a real badge or mask would show its holes.
+  var SHOULDERS = '<path d="M5.5 31c0-9.7 4.3-13.4 10.5-13.4S26.5 21.3 26.5 31z" fill="currentColor"/>';
+  var HEAD = '<circle cx="16" cy="12.2" r="6.4" fill="currentColor"/>';
+
+  function bust(extraBehind, extraFront) {
+    return svg((extraBehind || '') + SHOULDERS + HEAD + (extraFront || ''), '0 0 32 32');
+  }
+
+  // Bare-headed townsperson — the plain default look, and the fallback
+  // "unknown role" avatar everywhere a role hasn't been revealed yet.
+  var FIGURE = bust('', '<path d="M16 17.6v2.6M13.6 18.6L16 20.9l2.4-2.3" stroke="var(--bg-0)" stroke-width="1" fill="none" opacity="0.55"/>');
 
   var ICONS = {
-    SHERIFF: svg(
-      '<path d="M12 2.5l2.1 2.6 3.3-.6.2 3.3 3 1.5-1.8 2.8 1.8 2.8-3 1.5-.2 3.3-3.3-.6L12 21.5l-2.1-2.6-3.3.6-.2-3.3-3-1.5 1.8-2.8-1.8-2.8 3-1.5.2-3.3 3.3.6z" fill="currentColor"/>' +
-      '<circle cx="12" cy="12" r="3" fill="var(--bg-0)"/>'
-    ),
-    DOCTOR: svg(
-      '<circle cx="12" cy="12" r="9.3" fill="currentColor" opacity="0.16"/>' +
-      '<circle cx="12" cy="12" r="9.3" stroke="currentColor" stroke-width="1.4"/>' +
-      '<path d="M12 7v10M7 12h10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'
-    ),
-    BODYGUARD: svg(
-      '<path d="M12 2.3l7.5 2.7v6c0 5-3.2 8.7-7.5 10.7-4.3-2-7.5-5.7-7.5-10.7v-6z" fill="currentColor" opacity="0.18"/>' +
-      '<path d="M12 2.3l7.5 2.7v6c0 5-3.2 8.7-7.5 10.7-4.3-2-7.5-5.7-7.5-10.7v-6z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>' +
-      '<path d="M12 3.5v17" stroke="currentColor" stroke-width="1.2" opacity="0.6"/>'
-    ),
-    GODFATHER: svg(
-      '<path d="M3.5 15.8c0-1.4 3.8-2.3 8.5-2.3s8.5.9 8.5 2.3-3.8 1.9-8.5 1.9-8.5-.5-8.5-1.9z" fill="currentColor"/>' +
-      '<path d="M6 15.3V9.8c0-3.3 2.7-6 6-6s6 2.7 6 6v5.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>' +
-      '<path d="M6 15.3c0-2 2.7-3.4 6-3.4s6 1.4 6 3.4" fill="currentColor"/>'
-    ),
-    MAFIOSO: svg(
-      '<path d="M4 19.5L15 8.4l1.6 1.6L5.6 21z" fill="currentColor"/>' +
-      '<path d="M15 8.4l2.3-2.3a1.6 1.6 0 012.3 0l.3.3a1.6 1.6 0 010 2.3L17.6 11z" fill="currentColor" opacity="0.85"/>' +
-      '<path d="M4 19.5l-.9 2.3a.5.5 0 00.6.6l2.3-.9z" fill="currentColor" opacity="0.6"/>'
-    ),
-    JESTER: svg(
-      '<path d="M4 19c1-5.5 3.4-9.5 4.6-11.4.5-.8 1.7-.7 2 .2.9 2.6 2.6 4 5.3 4.3.9.1 1.2 1.3.5 1.9-1.7 1.4-2.6 3.2-1.7 5.7z" fill="currentColor" opacity="0.9"/>' +
-      '<circle cx="6.3" cy="19.4" r="1.3" fill="currentColor"/>' +
-      '<circle cx="16.3" cy="9.6" r="1.3" fill="currentColor"/>' +
-      '<circle cx="12.6" cy="19.6" r="1.1" fill="currentColor"/>'
-    ),
-    SERIAL_KILLER: svg(
-      '<path d="M4 20L15.5 8.5l1.7 1.7L6.7 21.7z" fill="currentColor"/>' +
-      '<path d="M15.5 8.5l2-2a2 2 0 012.8 0l.7.7a2 2 0 010 2.8l-2 2z" fill="currentColor" opacity="0.85"/>' +
-      '<path d="M5.6 19.3c-.6.9-.9 2-.9 2s1.1-.3 2-.9z" fill="var(--red)"/>'
-    ),
     VILLAGER: FIGURE,
+
+    // wide-brim hat + a five-point badge pinned to the chest
+    SHERIFF: bust('', (
+      '<ellipse cx="16" cy="9.3" rx="9.2" ry="2" fill="currentColor"/>' +
+      '<rect x="11.5" y="3.4" width="9" height="6.6" rx="4" fill="currentColor"/>' +
+      '<path d="M16 21.6l1 2.1 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3-1.7-1.6 2.3-.3z" fill="var(--bg-0)"/>'
+    )),
+
+    // plague-doctor hood: long beak, round punched-out eyes
+    DOCTOR: bust('', (
+      '<path d="M16 4.2c-4.6 0-7.4 3.4-7.4 8.2 0 2.5.9 4.5 2.2 5.8 1.6-1.1 3.3-1.8 5.2-1.8s3.6.7 5.2 1.8c1.3-1.3 2.2-3.3 2.2-5.8 0-4.8-2.8-8.2-7.4-8.2z" fill="currentColor"/>' +
+      '<path d="M19.4 13.2l6.4 2.1-6.4 1.6z" fill="currentColor"/>' +
+      '<circle cx="13.4" cy="11.8" r="1.1" fill="var(--bg-0)"/>' +
+      '<circle cx="18.1" cy="11.4" r="1.1" fill="var(--bg-0)"/>'
+    )),
+
+    // full domed helm with a cross-shaped visor slit, pauldrons at the shoulders
+    BODYGUARD: bust(
+      '<circle cx="8.4" cy="20" r="2.1" fill="currentColor"/><circle cx="23.6" cy="20" r="2.1" fill="currentColor"/>',
+      (
+        '<path d="M16 4.6c-4.9 0-7.9 3.3-7.9 7.9 0 2.2.7 4 1.9 5.3 1.8-1.7 3.8-2.6 6-2.6s4.2.9 6 2.6c1.2-1.3 1.9-3.1 1.9-5.3 0-4.6-3-7.9-7.9-7.9z" fill="currentColor"/>' +
+        '<path d="M16 8.6v6.4M12.8 11.8h6.4" stroke="var(--bg-0)" stroke-width="1.3"/>'
+      )
+    ),
+
+    // fedora with a creased crown + a necktie
+    GODFATHER: bust('', (
+      '<path d="M16 18.4l-1.4 2.8L16 26.2l1.4-5z" fill="var(--bg-0)" opacity="0.85"/>' +
+      '<ellipse cx="16" cy="9" rx="10" ry="1.9" fill="currentColor"/>' +
+      '<rect x="11" y="3.6" width="10" height="6" rx="3" fill="currentColor"/>' +
+      '<path d="M16 4.2v5.2" stroke="var(--bg-0)" stroke-width="0.9"/>'
+    )),
+
+    // flat newsboy cap with a small front peak — a rung below the Godfather's fedora
+    MAFIOSO: bust('', (
+      '<rect x="10.6" y="6.2" width="10.8" height="4.6" rx="2.3" fill="currentColor"/>' +
+      '<ellipse cx="11.2" cy="9.6" rx="3.1" ry="1.3" fill="currentColor"/>' +
+      '<circle cx="16" cy="6" r="0.9" fill="currentColor"/>'
+    )),
+
+    // three-point cap with bells, drawn behind the head so the face still reads
+    JESTER: bust((
+      '<path d="M16 13c-2.6-3.4-5.3-8.6-9.5-9.6 1.7 3.9 1.7 8 3.4 10.8z" fill="currentColor"/>' +
+      '<path d="M16 13c.9-5.4.4-9.6 0-11.6-.9 2-1.4 6.2 0 11.6z" fill="currentColor"/>' +
+      '<path d="M16 13c2.6-3.4 5.3-8.6 9.5-9.6-1.7 3.9-1.7 8-3.4 10.8z" fill="currentColor"/>' +
+      '<circle cx="6.5" cy="3.4" r="1.4" fill="currentColor"/><circle cx="16" cy="1.4" r="1.4" fill="currentColor"/><circle cx="25.5" cy="3.4" r="1.4" fill="currentColor"/>'
+    ), ''),
+
+    // rough burlap hood: slit eyes, a stitched jagged mouth
+    SERIAL_KILLER: bust('', (
+      '<path d="M16 4.4c-4.4 0-7.2 3.1-7.2 7.5 0 2.5.9 4.6 2.2 5.9 1.7-1.1 3.3-1.7 5-1.7s3.3.6 5 1.7c1.3-1.3 2.2-3.4 2.2-5.9 0-4.4-2.8-7.5-7.2-7.5z" fill="currentColor"/>' +
+      '<path d="M12.2 11.2l2 .7M19.8 11.2l-2 .7" stroke="var(--bg-0)" stroke-width="1.1"/>' +
+      '<path d="M12.6 15.6l1-.9 1 .9 1-.9 1 .9 1-.9 1 .9 1-.9" stroke="var(--bg-0)" stroke-width="0.85" fill="none"/>'
+    )),
   };
 
   var SUN = svg(

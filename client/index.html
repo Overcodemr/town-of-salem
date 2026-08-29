@@ -10,6 +10,49 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <div class="scene-layer" aria-hidden="true">
+    <svg viewBox="0 0 1600 300" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+      <!-- sky: a few stars and a crescent moon watching over the town -->
+      <g class="scene-sky" fill="currentColor" opacity="0.9">
+        <circle cx="1330" cy="64" r="3.2" opacity="0.7"/>
+        <circle cx="1380" cy="98" r="2" opacity="0.5"/>
+        <circle cx="1250" cy="46" r="2" opacity="0.6"/>
+        <circle cx="150" cy="55" r="2.2" opacity="0.5"/>
+        <circle cx="90" cy="90" r="1.6" opacity="0.4"/>
+      </g>
+      <g class="scene-birds" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.5">
+        <path d="M1180,120 q6,-8 12,0 q6,-8 12,0"/>
+        <path d="M1215,140 q5,-7 10,0 q5,-7 10,0"/>
+        <path d="M1150,145 q4,-6 8,0 q4,-6 8,0"/>
+      </g>
+      <circle class="scene-moon" cx="1310" cy="78" r="30" fill="currentColor" opacity="0.85"/>
+      <circle class="scene-moon-cut" cx="1324" cy="70" r="26" fill="#0d0e14"/>
+      <!-- distant tree line -->
+      <g class="scene-trees" fill="currentColor" opacity="0.5">
+        <path d="M60,230 L64,150 L50,168 L64,150 L58,120 L64,150 L72,130 L66,152 L70,230 Z"/>
+        <path d="M1430,235 L1435,145 L1418,166 L1435,145 L1427,110 L1435,145 L1446,124 L1438,148 L1442,235 Z"/>
+        <path d="M1520,240 L1523,175 L1510,192 L1523,175 L1517,150 L1523,175 L1531,160 L1525,178 L1528,240 Z"/>
+      </g>
+      <!-- little church on the hill -->
+      <g class="scene-church" fill="currentColor" opacity="0.62">
+        <rect x="180" y="170" width="72" height="62" />
+        <path d="M172,170 L216,120 L260,170 Z"/>
+        <rect x="209" y="78" width="14" height="44"/>
+        <path d="M210,68 h12 M216,60 v20"/>
+        <rect x="203" y="196" width="16" height="36"/>
+        <rect x="228" y="196" width="14" height="14"/>
+      </g>
+      <!-- gallows on the far rise, kept as bare structure only -->
+      <g class="scene-gallows" stroke="currentColor" stroke-width="5" stroke-linecap="round" opacity="0.55" fill="none">
+        <path d="M980,235 V115"/>
+        <path d="M980,115 H1045"/>
+        <path d="M980,150 L1012,115"/>
+        <path d="M1040,115 V132"/>
+      </g>
+      <!-- rolling ground silhouette, ties the whole scene to the bottom edge -->
+      <path class="scene-ground" d="M0,300 L0,225 Q90,205 200,222 Q360,244 520,214 Q680,186 840,218 Q980,244 1140,210 Q1300,180 1460,214 Q1540,230 1600,222 L1600,300 Z" fill="currentColor"/>
+    </svg>
+  </div>
   <div class="fog-layer" aria-hidden="true"></div>
   <div class="app">
     <div id="app"></div>
