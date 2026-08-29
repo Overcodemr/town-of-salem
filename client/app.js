@@ -214,7 +214,7 @@
       app.innerHTML =
         '<header class="brand"><h1>TOWN <span>of</span> SALEM</h1>' +
         '<p class="tagline">a homebrew build — real server, real secrecy</p></header>' +
-        '<section class="card">' +
+        '<section class="card card-narrow">' +
         '<label class="field"><span>Your name</span>' +
         '<input id="input-name" type="text" maxlength="' + MAX_NAME_LEN + '" placeholder="e.g. Sheriff Sam" autocomplete="off" /></label>' +
         '<div>' +
@@ -314,10 +314,16 @@
       '<button id="btn-copy-code" class="code-display" title="Click to copy">' + escapeHtml(room.code) + '</button></div>' +
       '<div class="status ' + (wsConnected ? 'status-connected' : 'status-disconnected') + '">' + (wsConnected ? 'Live' : 'Reconnecting') + '</div>' +
       '</div>' +
+      '<div class="lobby-grid">' +
+      '<div class="lobby-col lobby-col-left">' +
       '<div class="players-panel"><p class="label">Players (' + room.players.length + '/15)</p>' +
       '<ul class="player-list">' + playersHtml + '</ul></div>' +
+      '</div>' +
+      '<div class="lobby-col lobby-col-right">' +
       roleSectionHtml +
       timerSectionHtml +
+      '</div>' +
+      '</div>' +
       '<div class="lobby-actions" style="margin-top:16px">' +
       (isHost
         ? '<button id="btn-start" class="btn btn-primary"' + (busy ? ' disabled' : '') + '>Start Game</button>'
@@ -356,7 +362,7 @@
 
     app.innerHTML =
       '<header class="brand"><h1>TOWN <span>of</span> SALEM</h1></header>' +
-      '<section class="card">' +
+      '<section class="card card-medium">' +
       '<div class="winner-banner ' + winnerClass + '">' + describeWinnerHeadline(winner) + '</div>' +
       '<p class="label">Final Reveal</p>' +
       '<div class="players-panel"><ul class="player-list">' + revealHtml + '</ul></div>' +
@@ -506,6 +512,8 @@
       '<span class="phase-title">' + (phase === 'day' ? '☀' : '☾') + ' ' + phaseLabel + '</span>' +
       '<span class="phase-timer" id="phase-timer">' + formatCountdown(remainingMs) + '</span>' +
       '</div>' +
+      '<div class="game-grid">' +
+      '<div class="game-col game-col-left">' +
       '<div class="your-role-card">' +
       '<p class="label">Your Role</p>' +
       '<span class="role-name-big">' + myRoleDef.name + '</span>' +
@@ -517,9 +525,13 @@
       (!amIAlive ? '<div class="banner warn">You’ve been eliminated. You can keep watching, but you can’t vote, chat, or act anymore.</div>' : '') +
       nightReportHtml +
       nightActionHtml +
+      '</div>' +
+      '<div class="game-col game-col-right">' +
       '<div class="chat-panel"><div class="chat-log" id="chat-log">' + chatEntriesHtml(room.chat) + '</div>' + chatFormHtml + '</div>' +
       mafiaPanelHtml +
       deadPanelHtml +
+      '</div>' +
+      '</div>' +
       (phase === 'day' ? '<p class="hint">Majority to lynch right now: ' + majorityNeeded + ' of ' + livingCount + ' living players.</p>' : '') +
       '<div class="players-panel"><p class="label">Players</p><ul class="player-list">' + playersVoteHtml + '</ul></div>' +
       '<button id="btn-leave" class="btn btn-ghost"' + (busy ? ' disabled' : '') + '>Leave Game</button>' +
