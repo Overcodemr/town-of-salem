@@ -198,11 +198,50 @@
   }
 
   function describeWinnerHeadline(winner) {
-    if (winner.type === 'TOWN') return '🏆 TOWN WINS';
-    if (winner.type === 'MAFIA') return '🔪 MAFIA WINS';
-    if (winner.type === 'SERIAL_KILLER') return '🩸 THE SERIAL KILLER WINS';
-    if (winner.type === 'JESTER') return '🃏 ' + escapeHtml(winner.name).toUpperCase() + ' THE JESTER WINS';
-    return '💀 NO ONE WINS';
+    if (winner.type === 'TOWN') return 'TOWN WINS';
+    if (winner.type === 'MAFIA') return 'MAFIA WINS';
+    if (winner.type === 'SERIAL_KILLER') return 'THE SERIAL KILLER WINS';
+    if (winner.type === 'JESTER') return escapeHtml(winner.name).toUpperCase() + ' THE JESTER WINS';
+    return 'NO ONE WINS';
+  }
+
+  function winnerIconHtml(winner) {
+    if (winner.type === 'TOWN') return GameIcons.crown();
+    if (winner.type === 'MAFIA') return GameIcons.mask();
+    if (winner.type === 'SERIAL_KILLER') return GameIcons.role('SERIAL_KILLER');
+    if (winner.type === 'JESTER') return GameIcons.role('JESTER');
+    return GameIcons.skull();
+  }
+
+  function brandHeaderHtml(tagline) {
+    return (
+      '<header class="brand">' +
+      '<span class="brand-flame">' + GameIcons.flame() + '</span>' +
+      '<h1>TOWN <span>of</span> SALEM</h1>' +
+      '<span class="brand-flame flame-right">' + GameIcons.flame() + '</span>' +
+      '</header>' +
+      (tagline ? '<p class="tagline">' + tagline + '</p>' : '')
+    );
+  }
+
+  // A player's avatar medallion: a plain silhouette while their role is
+  // unknown to us, their actual role icon once it's been revealed (self,
+  // dead, game-ended, or a mafia teammate — server/redact.js decides what
+  // we're even sent), and a skull once they're dead.
+  function avatarHtml(p) {
+    const isDead = p.alive === false;
+    const isSelf = p.id === myPlayerId;
+    const roleDef = p.role ? ROLE_DEFS[p.role] : null;
+    const cls = 'player-avatar' + (isSelf ? ' avatar-self' : '') + (isDead ? ' avatar-dead' : '');
+    const icon = isDead ? GameIcons.skull() : (roleDef ? GameIcons.role(p.role) : GameIcons.role('VILLAGER'));
+    const style = roleDef ? ' style="color:' + roleDef.color + '"' : '';
+    return '<span class="' + cls + '"' + style + '>' + icon + '</span>';
+  }
+
+  function roleMedallionHtml(roleId, size) {
+    const def = ROLE_DEFS[roleId] || ROLE_DEFS.VILLAGER;
+    const sizeClass = size === 'lg' ? ' role-medallion-lg' : (size === 'sm' ? ' role-medallion-sm' : '');
+    return '<span class="role-medallion' + sizeClass + '" style="color:' + def.color + '">' + GameIcons.role(roleId) + '</span>';
   }
 
   function footnote() {
@@ -235,8 +274,7 @@
 
     if (!room) {
       app.innerHTML =
-        '<header class="brand"><h1>TOWN <span>of</span> SALEM</h1>' +
-        '<p class="tagline">a homebrew build — real server, real secrecy</p></header>' +
+        brandHeaderHtml('a homebrew build — real server, real secrecy') +
         '<section class="card card-narrow">' +
         '<label class="field"><span>Your name</span>' +
         '<input id="input-name" type="text" maxlength="' + MAX_NAME_LEN + '" placeholder="e.g. Sheriff Sam" autocomplete="off" /></label>' +
@@ -285,7 +323,7 @@
     const playersHtml = room.players.map((p) => {
       const self = p.id === myPlayerId;
       return (
-        '<li class="' + (self ? 'self' : '') + '"><span>' + escapeHtml(p.name) + (self ? ' (you)' : '') + '</span>' +
+        '<li class="' + (self ? 'self' : '') + '"><span>' + avatarHtml(p) + escapeHtml(p.name) + (self ? ' (you)' : '') + '</span>' +
         (p.id === room.hostId ? '<span class="host-badge">Host</span>' : '') + '</li>'
       );
     }).join('');
@@ -300,7 +338,7 @@
         const count = localRoleConfig[id] || 0;
         return (
           '<div class="role-row"><div class="role-row-info">' +
-          '<span class="role-dot" style="background:' + def.color + '"></span>' +
+          roleMedallionHtml(id, 'sm') +
           '<span class="role-name">' + def.name + '</span>' +
           '<span class="role-faction">' + def.faction + '</span></div>' +
           '<div class="role-stepper">' +
@@ -339,7 +377,7 @@
     }
 
     app.innerHTML =
-      '<header class="brand"><h1>TOWN <span>of</span> SALEM</h1></header>' +
+      brandHeaderHtml() +
       '<section class="card">' +
       '<div class="lobby-header">' +
       '<div><p class="label">Room Code</p>' +
@@ -388,7 +426,7 @@
       // everyone else too — show it read-only instead of an editor.
       const note = me.note || '';
       return (
-        '<div class="notepad-card"><p class="label">Your Notepad (revealed)</p>' +
+        '<div class="notepad-card"><p class="label"><span class="panel-label-icon">' + GameIcons.quill() + '</span>Your Notepad (revealed)</p>' +
         '<p class="notepad-locked' + (note ? '' : ' notepad-empty') + '">' +
         (note ? escapeHtml(note) : 'You didn’t write anything.') + '</p></div>'
       );
@@ -400,7 +438,7 @@
     const len = myNoteDraft.length;
     const savedLabel = noteSaveState === 'pending' ? 'Saving…' : (noteSaveState === 'saved' ? 'Saved' : '');
     return (
-      '<div class="notepad-card"><p class="label">Your Notepad (private — revealed to everyone if you die)</p>' +
+      '<div class="notepad-card"><p class="label"><span class="panel-label-icon">' + GameIcons.quill() + '</span>Your Notepad (private — revealed to everyone if you die)</p>' +
       '<textarea id="input-note" class="notepad-textarea" maxlength="' + MAX_NOTE_LEN + '" placeholder="Suspicions, reads, a plan for tomorrow…">' + escapeHtml(myNoteDraft) + '</textarea>' +
       '<div class="notepad-meta"><span class="notepad-saved-hint">' + savedLabel + '</span>' +
       '<span class="notepad-counter' + (len >= MAX_NOTE_LEN ? ' notepad-counter-near' : '') + '">' + len + ' / ' + MAX_NOTE_LEN + '</span></div>' +
@@ -455,7 +493,7 @@
       const isDead = p.alive === false;
       return (
         '<li class="' + (self ? 'self' : '') + (isDead ? ' dead' : '') + '"><span>' +
-        (isDead ? '💀 <s>' : '') + escapeHtml(p.name) + (self ? ' (you)' : '') + (isDead ? '</s>' : '') +
+        avatarHtml(p) + (isDead ? '<s>' : '') + escapeHtml(p.name) + (self ? ' (you)' : '') + (isDead ? '</s>' : '') +
         ' <span class="hint" style="margin:0">— ' + def.name + ' (' + def.faction + ')</span></span>' +
         deadNoteHtml(p) +
         '</li>'
@@ -463,9 +501,12 @@
     }).join('');
 
     app.innerHTML =
-      '<header class="brand"><h1>TOWN <span>of</span> SALEM</h1></header>' +
+      brandHeaderHtml() +
       '<section class="card card-medium">' +
-      '<div class="winner-banner ' + winnerClass + '">' + describeWinnerHeadline(winner) + '</div>' +
+      '<div class="winner-banner ' + winnerClass + '">' +
+      '<span class="winner-banner-icon">' + winnerIconHtml(winner) + '</span>' +
+      '<span>' + describeWinnerHeadline(winner) + '</span>' +
+      '</div>' +
       '<p class="label">Final Reveal</p>' +
       '<div class="players-panel"><ul class="player-list">' + revealHtml + '</ul></div>' +
       '<div class="chat-panel"><div class="chat-log" id="chat-log">' + chatEntriesHtml(room.chat) + '</div>' +
@@ -494,7 +535,7 @@
     }
     const roleListHtml = Object.keys(roleCounts).sort().map((id) => {
       const def = ROLE_DEFS[id];
-      return '<span class="role-chip">' + def.name + ' × ' + roleCounts[id] + '</span>';
+      return '<span class="role-chip">' + roleMedallionHtml(id, 'sm') + def.name + ' × ' + roleCounts[id] + '</span>';
     }).join('');
 
     const phase = room.phase || 'day';
@@ -567,7 +608,7 @@
     let mafiaPanelHtml = '';
     if (room.mafiaChat) {
       mafiaPanelHtml =
-        '<div class="chat-panel chat-panel-mafia"><p class="label">🔪 Mafia Chat (private to the Mafia)</p>' +
+        '<div class="chat-panel chat-panel-mafia"><p class="label"><span class="panel-label-icon">' + GameIcons.mask() + '</span>Mafia Chat (private to the Mafia)</p>' +
         '<div class="chat-log" id="mafia-chat-log">' + chatEntriesHtml(room.mafiaChat) + '</div>' +
         '<div class="chat-form"><input id="input-mafia-chat" type="text" maxlength="' + MAX_CHAT_LEN + '" placeholder="Talk to your fellow Mafia…" autocomplete="off" />' +
         '<button id="btn-send-mafia-chat" class="btn btn-primary"' + (busy ? ' disabled' : '') + '>Send</button></div></div>';
@@ -576,7 +617,7 @@
     let deadPanelHtml = '';
     if (room.deadChat) {
       deadPanelHtml =
-        '<div class="chat-panel chat-panel-dead"><p class="label">💀 Dead Chat (only dead players see this)</p>' +
+        '<div class="chat-panel chat-panel-dead"><p class="label"><span class="panel-label-icon">' + GameIcons.skull() + '</span>Dead Chat (only dead players see this)</p>' +
         '<div class="chat-log" id="dead-chat-log">' + chatEntriesHtml(room.deadChat) + '</div>' +
         '<div class="chat-form"><input id="input-dead-chat" type="text" maxlength="' + MAX_CHAT_LEN + '" placeholder="Talk to fellow dead players…" autocomplete="off" />' +
         '<button id="btn-send-dead-chat" class="btn btn-primary"' + (busy ? ' disabled' : '') + '>Send</button></div></div>';
@@ -589,7 +630,7 @@
       const nameHtml = escapeHtml(p.name) + (self ? ' (you)' : '');
       if (isDead) {
         const deadRoleDef = ROLE_DEFS[p.role] || ROLE_DEFS.VILLAGER;
-        return '<li class="dead"><span>💀 <s>' + nameHtml + '</s> <span class="hint" style="margin:0">— was the ' + deadRoleDef.name + '</span></span>' + deadNoteHtml(p) + '</li>';
+        return '<li class="dead"><span>' + avatarHtml(p) + '<s>' + nameHtml + '</s> <span class="hint" style="margin:0">— was the ' + deadRoleDef.name + '</span></span>' + deadNoteHtml(p) + '</li>';
       }
       let voteControls = '';
       if (phase === 'day' && amIAlive && !self) {
@@ -598,7 +639,7 @@
           : '<button type="button" class="vote-btn" data-action="vote" data-target="' + p.id + '">Vote</button>';
       }
       return (
-        '<li class="' + (self ? 'self' : '') + '"><span>' + nameHtml +
+        '<li class="' + (self ? 'self' : '') + '"><span>' + avatarHtml(p) + nameHtml +
         (count > 0 ? ' <span class="vote-count">(' + count + ' vote' + (count === 1 ? '' : 's') + ')</span>' : '') +
         '</span>' +
         (p.id === room.hostId ? '<span class="host-badge">Host</span>' : '') +
@@ -608,19 +649,25 @@
     }).join('');
 
     app.innerHTML =
-      '<header class="brand"><h1>TOWN <span>of</span> SALEM</h1></header>' +
+      brandHeaderHtml() +
       '<section class="card">' +
       '<div class="phase-header phase-' + phase + '">' +
-      '<span class="phase-title">' + (phase === 'day' ? '☀' : '☾') + ' ' + phaseLabel + '</span>' +
+      '<div class="phase-header-inner">' +
+      '<span class="phase-icon">' + (phase === 'day' ? GameIcons.sun() : GameIcons.moon()) + '</span>' +
+      '<span class="phase-title">' + phaseLabel + '</span>' +
+      '</div>' +
       '<span class="phase-timer" id="phase-timer">' + formatCountdown(remainingMs) + '</span>' +
       '</div>' +
       '<div class="game-grid">' +
       '<div class="game-col game-col-left">' +
       '<div class="your-role-card">' +
+      roleMedallionHtml(myRoleId, 'lg') +
+      '<div>' +
       '<p class="label">Your Role</p>' +
       '<span class="role-name-big">' + myRoleDef.name + '</span>' +
       '<span class="role-faction-big" style="color:' + myRoleDef.color + '">' + myRoleDef.faction + '</span>' +
       '<p class="role-desc">' + escapeHtml(myRoleDef.desc) + '</p>' +
+      '</div>' +
       '</div>' +
       notepadCardHtml(me, amIAlive) +
       '<p class="label">Roles in this game</p>' +
