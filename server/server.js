@@ -4,14 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const { WebSocketServer } = require('./ws');
-const {
-  createRoom,
-  getRoom,
-  deleteRoomIfEmpty,
-  sanitizeName,
-  MAX_PLAYERS_PER_ROOM,
-  MAX_NAME_LENGTH,
-} = require('./rooms');
+const { dispatch, rejoin, handleDisconnect, tickPhaseTimers } = require('./store');
 
 const PORT = process.env.PORT || 3000;
 const CLIENT_DIR = path.join(__dirname, '..', 'client');
@@ -53,10 +46,19 @@ const httpServer = http.createServer((req, res) => {
 // --- WebSocket layer ---
 const wss = new WebSocketServer(httpServer, { path: '/ws' });
 
-/**
- * Per-connection state lives on the connection object itself:
- *  conn.playerId, conn.roomCode
- */
+const ACTION_TYPES = new Set([
+  'create_room',
+  'join_room',
+  'leave_room',
+  'start_game',
+  'cast_vote',
+  'retract_vote',
+  'submit_night_action',
+  'send_chat',
+  'send_mafia_chat',
+  'send_dead_chat',
+  'play_again',
+]);
 
 function send(conn, message) {
   try {
@@ -66,12 +68,8 @@ function send(conn, message) {
   }
 }
 
-function sendError(conn, message) {
-  send(conn, { type: 'error', message });
-}
-
 wss.on('connection', (conn) => {
-  conn.playerId = crypto.randomUUID();
+  conn.playerId = null;
   conn.roomCode = null;
 
   conn.on('message', (raw) => {
@@ -79,140 +77,60 @@ wss.on('connection', (conn) => {
     try {
       msg = JSON.parse(raw);
     } catch (_) {
-      sendError(conn, 'Malformed message.');
+      send(conn, { type: 'error', message: 'Malformed message.' });
       return;
     }
     handleMessage(conn, msg);
   });
 
   conn.on('close', () => {
-    handleLeave(conn);
+    handleDisconnect(conn);
   });
 });
 
 function handleMessage(conn, msg) {
   if (!msg || typeof msg.type !== 'string') {
-    sendError(conn, 'Malformed message.');
+    send(conn, { type: 'error', message: 'Malformed message.' });
     return;
   }
 
-  switch (msg.type) {
-    case 'create_room':
-      return handleCreateRoom(conn, msg);
-    case 'join_room':
-      return handleJoinRoom(conn, msg);
-    case 'leave_room':
-      return handleLeave(conn, { notifySelf: false });
-    case 'start_game':
-      return handleStartGame(conn);
-    default:
-      sendError(conn, `Unknown message type: ${msg.type}`);
+  const playerId = typeof msg.playerId === 'string' && msg.playerId ? msg.playerId : null;
+  if (!playerId) {
+    send(conn, { type: 'error', message: 'Missing player identity.' });
+    return;
   }
+
+  if (msg.type === 'rejoin') {
+    rejoin(conn, playerId, msg.code);
+    return;
+  }
+
+  if (!ACTION_TYPES.has(msg.type)) {
+    send(conn, { type: 'error', message: `Unknown message type: ${msg.type}` });
+    return;
+  }
+
+  const action = {
+    type: msg.type,
+    playerId,
+    intentId: crypto.randomUUID(),
+    name: msg.name,
+    code: msg.code,
+    roleConfig: msg.roleConfig,
+    dayDurationSec: msg.dayDurationSec,
+    nightDurationSec: msg.nightDurationSec,
+    targetId: msg.targetId,
+    text: msg.text,
+  };
+
+  dispatch(action, conn);
 }
 
-function handleCreateRoom(conn, msg) {
-  if (conn.roomCode) {
-    sendError(conn, 'You are already in a room.');
-    return;
-  }
-
-  const name = sanitizeName(msg.name);
-  if (!name) {
-    sendError(conn, `Please enter a name (1-${MAX_NAME_LENGTH} characters).`);
-    return;
-  }
-
-  const room = createRoom();
-  room.addPlayer(conn.playerId, name, conn);
-  conn.roomCode = room.code;
-
-  send(conn, {
-    type: 'room_created',
-    code: room.code,
-    you: { id: conn.playerId, name },
-    players: room.publicPlayerList(),
-    hostId: room.hostId,
-  });
-}
-
-function handleJoinRoom(conn, msg) {
-  if (conn.roomCode) {
-    sendError(conn, 'You are already in a room.');
-    return;
-  }
-
-  const name = sanitizeName(msg.name);
-  if (!name) {
-    sendError(conn, `Please enter a name (1-${MAX_NAME_LENGTH} characters).`);
-    return;
-  }
-
-  const room = getRoom(msg.code);
-  if (!room) {
-    sendError(conn, 'Room not found. Check the code and try again.');
-    return;
-  }
-  if (room.started) {
-    sendError(conn, 'That game has already started.');
-    return;
-  }
-  if (room.players.size >= MAX_PLAYERS_PER_ROOM) {
-    sendError(conn, 'That room is full.');
-    return;
-  }
-  if (room.nameTaken(name)) {
-    sendError(conn, 'Someone in that room already has that name.');
-    return;
-  }
-
-  room.addPlayer(conn.playerId, name, conn);
-  conn.roomCode = room.code;
-
-  send(conn, {
-    type: 'room_joined',
-    code: room.code,
-    you: { id: conn.playerId, name },
-    players: room.publicPlayerList(),
-    hostId: room.hostId,
-  });
-
-  room.broadcastPlayerList();
-}
-
-function handleStartGame(conn) {
-  const room = getRoom(conn.roomCode);
-  if (!room) {
-    sendError(conn, 'You are not in a room.');
-    return;
-  }
-  if (room.hostId !== conn.playerId) {
-    sendError(conn, 'Only the host can start the game.');
-    return;
-  }
-  if (room.players.size < 1) {
-    sendError(conn, 'Not enough players.');
-    return;
-  }
-
-  // Placeholder: real role assignment / game loop comes in the next milestone.
-  room.started = true;
-  room.broadcast({ type: 'game_started' });
-}
-
-function handleLeave(conn) {
-  const room = getRoom(conn.roomCode);
-  if (!room) return;
-
-  room.removePlayer(conn.playerId);
-  conn.roomCode = null;
-
-  if (room.isEmpty()) {
-    deleteRoomIfEmpty(room);
-  } else {
-    room.broadcastPlayerList();
-  }
-}
+// Auto-advance day/night phases server-side — correct and instant even
+// with nobody actively watching, unlike the artifact build's "whichever
+// client notices the timer first" approach.
+setInterval(tickPhaseTimers, 1000).unref();
 
 httpServer.listen(PORT, () => {
-  console.log(`Town of Salem lobby server running at http://localhost:${PORT}`);
+  console.log(`Town of Salem server running at http://localhost:${PORT}`);
 });

@@ -3,83 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Town of Salem — Lobby</title>
-  <link rel="stylesheet" href="/style.css" />
+  <title>Town of Salem</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="bg-vignette"></div>
-
-  <main class="app">
-    <header class="brand">
-      <h1>TOWN <span>of</span> SALEM</h1>
-      <p class="tagline">a homebrew build — step 1: the lobby</p>
-    </header>
-
-    <!-- Landing screen: create or join -->
-    <section id="screen-landing" class="card screen">
-      <label class="field">
-        <span>Your name</span>
-        <input id="input-name" type="text" maxlength="20" placeholder="e.g. Sheriff Sam" autocomplete="off" />
-      </label>
-
-      <div class="landing-actions">
-        <div class="action-block">
-          <button id="btn-create" class="btn btn-primary">Create Room</button>
-          <p class="hint">Starts a new room and gives you a code to share.</p>
-        </div>
-
-        <div class="divider"><span>or</span></div>
-
-        <div class="action-block">
-          <label class="field">
-            <span>Room code</span>
-            <input id="input-code" type="text" maxlength="4" placeholder="ABCD" autocomplete="off" style="text-transform:uppercase" />
-          </label>
-          <button id="btn-join" class="btn btn-secondary">Join Room</button>
-        </div>
-      </div>
-
-      <p id="landing-error" class="error-text" hidden></p>
-    </section>
-
-    <!-- Lobby screen -->
-    <section id="screen-lobby" class="card screen" hidden>
-      <div class="lobby-header">
-        <div>
-          <p class="label">Room Code</p>
-          <button id="btn-copy-code" class="code-display" title="Click to copy">
-            <span id="room-code-text">----</span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-          </button>
-        </div>
-        <div id="connection-status" class="status status-connected">Connected</div>
-      </div>
-
-      <div class="players-panel">
-        <p class="label">Players (<span id="player-count">0</span>/<span id="player-max">15</span>)</p>
-        <ul id="player-list" class="player-list"></ul>
-      </div>
-
-      <div class="lobby-actions">
-        <button id="btn-start" class="btn btn-primary" hidden>Start Game</button>
-        <p id="host-hint" class="hint" hidden>Waiting for the host to start the game…</p>
-        <button id="btn-leave" class="btn btn-ghost">Leave Room</button>
-      </div>
-
-      <p id="lobby-error" class="error-text" hidden></p>
-    </section>
-
-    <!-- Game placeholder screen -->
-    <section id="screen-game" class="card screen" hidden>
-      <h2>The game has started</h2>
-      <p class="hint">Roles, day/night phases, and voting are coming in the next step. For now this just proves everyone in the room gets notified in real time.</p>
-    </section>
-
-    <footer class="footnote">
-      <span id="footer-reconnecting" hidden>Reconnecting…</span>
-    </footer>
-  </main>
-
-  <script src="/app.js"></script>
+  <div class="app">
+    <div id="app"></div>
+  </div>
+  <script src="app.js"></script>
 </body>
 </html>

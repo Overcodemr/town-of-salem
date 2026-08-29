@@ -1,18 +1,17 @@
-# Town of Salem (homebrew) — Step 1: The Lobby
+# Town of Salem (homebrew)
 
-A from-scratch, self-hosted Town of Salem-style social deduction game. This is
-**step 1 of many**: create a room, share a 4-letter code, watch players join
-in real time, and the host can (for now) just flip the room into a
-"game started" placeholder state.
-
-No roles, chat, day/night cycle, or voting yet — that's next.
+A from-scratch Town of Salem-style social deduction game, playable online
+with friends. There are two builds — a real Node/WebSocket server with
+genuine secrecy, and a zero-backend Claude Artifact build — see
+[Two parallel builds](#two-parallel-builds) below for when to use which.
+The server build is now the complete game and the one we recommend hosting.
 
 ## Why this is plain Node.js instead of React/Socket.io
 
-The plan was Node + Socket.io + React, but the sandbox this was built in has
-no access to the npm registry (network policy on this account), so nothing
-could be `npm install`-ed here. Rather than hand you unrunnable code, this
-step is built with **zero external dependencies**:
+The sandbox this was built in has no access to the npm registry (network
+policy on the account it was built under), so nothing could be `npm
+install`-ed there. Rather than hand over unrunnable code, the whole thing is
+built with **zero external dependencies**:
 
 - **Server**: Node's built-in `http` module, plus a small hand-rolled
   WebSocket implementation (`server/ws.js`, ~200 lines, RFC 6455 handshake +
@@ -20,15 +19,10 @@ step is built with **zero external dependencies**:
 - **Client**: plain HTML/CSS/JS using the browser's native `WebSocket` API.
   No React, no build step, no bundler.
 
-This was actually tested end-to-end in the sandbox (two simulated players:
-room creation, joining, duplicate-name rejection, bad-code rejection,
-host-only start, live player list sync, and disconnect handling all pass).
-
-You are **not locked into this stack**. On your own machine, `npm install`
-will work normally, so if you'd rather move to Express + Socket.io + React
-for the richer game logic coming up (roles, timers, chat, animations), say
-so and we'll migrate — the room/game logic in `server/rooms.js` is written
-to be easy to lift into a Socket.io-based server later.
+You are **not locked into this stack** — on a machine with npm access,
+swapping in Express/Socket.io is a straightforward migration if you ever
+want it; the server logic (`server/gameLogic.js`) is a pure, dependency-free
+function that doesn't care what's wired around it.
 
 ## Running it locally
 
@@ -76,129 +70,110 @@ removes it.
 ```
 town-of-salem/
   server/
-    server.js      # HTTP server + WebSocket message routing
-    ws.js           # minimal dependency-free WebSocket server
-    rooms.js        # in-memory room/lobby state (rooms, players, host)
+    server.js       # HTTP static file server + WebSocket message routing
+    ws.js            # minimal dependency-free WebSocket server
+    gameLogic.js     # pure reducer: rooms, roles, phases, votes, chat, win conditions
+    redact.js        # builds each player's secrecy-safe view of a room
+    store.js         # authoritative in-memory state + connection registry + broadcast
     package.json
   client/
-    index.html      # landing screen + lobby screen + game placeholder
+    index.html       # page shell
     style.css        # dark Town-of-Salem-ish theme
-    app.js          # WebSocket client, reconnect logic, UI wiring
+    app.js           # WebSocket client: renders every screen, sends actions, reconnects
   artifact/
-    lobby.html      # standalone build published as a Claude Artifact — see below
+    lobby.html       # standalone build published as a Claude Artifact — see below
+  render.yaml         # one-click Render Blueprint config
   README.md
 ```
 
 ## Two parallel builds
 
-There are now two versions of this project, built the same increments in
-parallel, for different purposes:
+There are two versions of this project, built in parallel for different
+purposes:
 
-- **`server/` + `client/`** — a real Node.js server with a WebSocket
-  connection per player. Genuine server-side secrecy (a player's role is
-  only ever sent to their own connection) and real disconnect detection.
-  Requires `npm start` on a machine.
-- **`artifact/lobby.html`** — a single self-contained page published as a
-  Claude Artifact, with no backend at all. It uses Claude's shared-artifact-state
-  feature: any action publishes a new version of the page, and every open
-  tab live-reloads to it. Zero setup — anyone with the link can play — but
-  because there's no server, nothing is *actually* secret: role data lives
-  in the page's shared state, just not rendered to other players. Good
-  enough for a casual game on the honor system; not for anything
-  competitive. It's also missing real disconnect detection (closing a tab
-  doesn't remove you from a room).
+- **`server/` + `client/`** (recommended, and the complete game) — a real
+  Node.js server holding one WebSocket connection per player. Genuine
+  server-side secrecy: a player's role, night-action target, investigation
+  result, and Mafia/Dead chat are only ever sent to sockets that should see
+  them — `server/redact.js` builds a different, filtered view of the room
+  for every single player, and nothing else ever reaches their browser.
+  Also has real disconnect/reconnect handling: dropping mid-game keeps your
+  seat and role, and reconnecting with the same browser resumes exactly
+  where you left off. Requires deploying it somewhere (see above) or
+  running `npm start` yourself.
+- **`artifact/lobby.html`** — a single self-contained page, published as a
+  Claude Artifact, with no backend at all. It uses Claude's shared-artifact
+  live-reload feature: any action publishes a new version of the page, and
+  every open view reloads to it. The trade-off that led us to build the
+  real server: this only truly syncs between viewers who have write access
+  to the published artifact, and even then, nothing is *actually* secret —
+  role data lives in the one shared JSON blob every client holds, so a
+  technically curious player could read it via devtools. Good enough for a
+  fully-trusted friend group testing it inside a single Claude conversation;
+  not for a link you send to people at large, and not for anything
+  competitive.
 
-We're currently building out the **artifact** version, since it's always
-hosted with zero setup — that's the one actively getting new features. The
-server version is parked at the step-1 lobby for now; it'll pick back up if
-we decide server-side secrecy is worth the deployment step.
+## What works right now (server version — the complete game)
 
-## What works right now (artifact version)
-
-- Create/join a room by code, with a live player list.
+- Create/join a room by code, with a live player list, reconnect-with-backoff,
+  duplicate-name and bad-code rejection, host reassignment, and a 15-player cap.
 - Host picks a role list (Sheriff, Doctor, Bodyguard, Godfather, Mafioso,
-  Jester, Serial Killer, with Villager auto-filling the rest) via +/-
-  steppers, with validation (can't exceed the player count, must include
-  at least one Mafia role).
-- Starting the game randomly assigns roles and reveals each player their
-  own role, faction, and description, plus the full list of roles in play.
-- A synced Day/Night cycle: Day is 90 seconds, Night is 45 seconds, with a
-  live countdown. Any client whose clock says time's up publishes the
-  phase change, so it works without a central clock.
-- Town chat, open during the day only. Dead players can watch but not type.
-- Majority-vote lynching: click Vote next to a living player; once votes
-  for one player reach a majority of the living, they're lynched, their
-  role is revealed to everyone, and the game jumps straight to Night.
-  Votes reset each new day. You can retract your vote before a majority
-  hits.
-- Night actions: Sheriff investigates a target (privately learns
-  suspicious/not), Doctor heals (privately learns if it worked), Bodyguard
-  guards a target and dies in their place if attacked, Godfather/Mafioso
-  choose the Mafia's kill together (Mafioso's pick wins on disagreement),
-  Serial Killer kills alone. Deaths are resolved at dawn, announced in
-  chat with the dead player's role revealed. Mafia members are shown who
-  their teammate is.
-- **Win conditions — the game is now a complete, closed loop.** Checked
-  after every lynch and every night: Town wins once all Mafia and the
-  Serial Killer are dead; Mafia wins once they equal or outnumber
-  everyone who could stop them; the Serial Killer wins by outlasting
-  both Town and Mafia; the Jester wins immediately and alone if the town
-  lynches them, regardless of anything else in progress. Whoever wins,
-  the game locks into an end screen with a winner banner, everyone's
-  role revealed, and chat left open for post-game banter.
-- **Mafia-only chat.** Living Godfather/Mafioso get a private "Mafia
-  Chat" panel (open any time the game is active, not just at night) to
-  coordinate their kill target without the town seeing.
-- **Dead-players' chat.** Once you're eliminated, a "Dead Chat" panel
-  opens so you can talk with other dead players while you spectate —
-  separate from the living town chat, which you can no longer post in.
-- **Configurable timers.** The host sets day and night length with +/-
-  steppers in the lobby (day: 30–300s, night: 15–180s, defaulting to the
-  old 90s/45s) before starting. The choice is saved in the host's
-  browser for next time.
-- **"Play Again."** Once a game ends, the host gets a Play Again button
-  that resets roles, chat, votes, and the winner back to a fresh lobby —
-  keeping the same room code and the same players — instead of everyone
-  having to leave and re-create the room.
-- All the lobby robustness from step 1 (reconnect/rejoin, duplicate-name
-  and bad-code rejection, host reassignment, 15-player cap) still applies.
-- Every reducer path (room lifecycle, role assignment, phase transitions,
-  chat, mafia chat, dead chat, voting/lynching, all 6 night-action
-  interactions, configurable timer clamping, play-again's reset/host-only
-  gating, and all 4 win conditions including the parity math and the
-  Jester's special case) has an automated test run against it before each
-  publish.
-
-## What works right now (server/Node version, unchanged since step 1)
-
-- Enter a name, create a room, get a 4-letter shareable code.
-- Someone else enters that code + their name to join.
-- Player list updates live for everyone in the room the moment someone
-  joins or leaves.
-- Host badge is shown; only the host sees the "Start Game" button.
-- Duplicate names in the same room and bad room codes are rejected with a
-  clear error.
-- If your connection drops, the client auto-reconnects with backoff and
-  silently rejoins the room you were in (stored in `sessionStorage`).
-- Room capacity is capped at 15 (classic Town of Salem's max).
+  Jester, Serial Killer, with Villager auto-filling the rest) and configures
+  day/night length (30–300s / 15–180s, defaulting to 90s/45s) before starting.
+- Starting the game randomly assigns roles; each player is sent **only their
+  own** role, faction, and description over the wire — nobody else's.
+- A synced Day/Night cycle with a live countdown. The **server**, not any
+  client, auto-advances the phase the instant time runs out — correct even
+  with zero people actively watching, and impossible for a client to fake
+  or race.
+- Town chat, open during the day (and after the game ends) to living
+  players only.
+- **Mafia-only chat**, sent only to living Godfather/Mafioso sockets.
+- **Dead-players' chat**, sent only to eliminated players' sockets.
+- Majority-vote lynching: once votes for one player reach a majority of the
+  living, they're lynched, their role is revealed to everyone, and the game
+  moves to Night. Votes reset each new day; you can retract before a
+  majority hits.
+- Night actions: Sheriff investigates (privately learns suspicious/not),
+  Doctor heals (privately learns if it worked), Bodyguard guards and dies
+  in their target's place if attacked, Godfather/Mafioso choose the Mafia's
+  kill together (Mafioso's pick wins on disagreement), Serial Killer kills
+  alone. Every other player's night-action target is invisible to you —
+  you only ever see your own.
+- Deaths are resolved at dawn, announced in chat with the dead player's
+  role revealed (roles are otherwise hidden while alive).
+- **Win conditions**, checked after every lynch and every night: Town wins
+  once all Mafia and the Serial Killer are dead; Mafia wins once they equal
+  or outnumber everyone who could stop them; the Serial Killer wins by
+  outlasting both Town and Mafia; the Jester wins immediately and alone if
+  lynched. The game then locks into an end screen with a winner banner and
+  everyone's role revealed.
+- **"Play Again"** — once a game ends, the host can start a new round with
+  the same room code and the same players, no re-creating the room.
+- **Reconnect mid-game** — closing a tab or dropping wifi doesn't remove you
+  from a started game; the server keeps your seat and role, and reopening
+  the page picks the same identity back up (via a `playerId` stored in your
+  browser) and resumes exactly where you left off.
+- Covered by an automated test suite before every deploy: a pure-logic
+  suite (room lifecycle, roles, phases, votes, all 6 night-action
+  interactions including the bodyguard/doctor interaction, timer clamping,
+  play-again, and all 4 win conditions), a redaction suite (proving no
+  socket ever receives another player's secret data), and a real end-to-end
+  suite that spins up the actual server and drives it with real WebSocket
+  clients and a real headless browser.
 
 ## What's next
 
-The artifact version is now a complete, playable game end-to-end, with a
-round of polish on top: lobby → roles (with configurable role list and
-timers) → day/night → chat (town, Mafia-private, and dead) → voting →
-night actions → win conditions → end screen → Play Again. Ideas for next
-time:
+The server version is now feature-complete and matches everything the
+artifact build had, plus real secrecy and reconnect. Ideas for later:
 
 1. **Role list presets** — quick-pick buttons for common setups (e.g.
    "Classic 7", "Coven mode") instead of always building the role list
    from scratch with the steppers.
-2. **Real disconnect detection** — closing a tab still doesn't remove you
-   from a room; there's no way to detect that without a real backend
-   connection.
-3. *(Parked)* **Deploy the server version** — if/when real secrecy (night
-   targets and results currently live in the same shared, technically-
-   inspectable state as everything else — honor system only) matters
-   enough to leave the always-hosted artifact.
+2. **Persistent storage** — rooms currently live in server memory only, so
+   a server restart (or a free-tier cold start after the process was fully
+   recycled, not just slept) loses any in-progress games.
+3. A "disconnected" indicator next to a player's name mid-game, so the
+   table knows someone's dropped rather than just gone quiet.
 
 We'll keep tackling these one at a time.
