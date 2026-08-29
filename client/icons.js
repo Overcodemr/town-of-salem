@@ -19,8 +19,11 @@
   var SHOULDERS = '<path d="M5.5 31c0-9.7 4.3-13.4 10.5-13.4S26.5 21.3 26.5 31z" fill="currentColor"/>';
   var HEAD = '<circle cx="16" cy="12.2" r="6.4" fill="currentColor"/>';
 
+  // Every bust breathes gently as one unit — shoulders, head, and whatever
+  // headwear/mask sits on top all move together, so it reads as a living
+  // little character rather than a static badge.
   function bust(extraBehind, extraFront) {
-    return svg((extraBehind || '') + SHOULDERS + HEAD + (extraFront || ''), '0 0 32 32');
+    return svg('<g class="bust-idle">' + (extraBehind || '') + SHOULDERS + HEAD + (extraFront || '') + '</g>', '0 0 32 32');
   }
 
   // Bare-headed townsperson — the plain default look, and the fallback
@@ -30,58 +33,66 @@
   var ICONS = {
     VILLAGER: FIGURE,
 
-    // wide-brim hat + a five-point badge pinned to the chest
+    // wide-brim hat + a five-point badge pinned to the chest, which glints
     SHERIFF: bust('', (
       '<ellipse cx="16" cy="9.3" rx="9.2" ry="2" fill="currentColor"/>' +
       '<rect x="11.5" y="3.4" width="9" height="6.6" rx="4" fill="currentColor"/>' +
-      '<path d="M16 21.6l1 2.1 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3-1.7-1.6 2.3-.3z" fill="var(--bg-0)"/>'
+      '<path class="anim-badge" d="M16 21.6l1 2.1 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3-1.7-1.6 2.3-.3z" fill="var(--bg-0)"/>'
     )),
 
-    // plague-doctor hood: long beak, round punched-out eyes
+    // plague-doctor hood: long beak, round punched-out eyes that blink
     DOCTOR: bust('', (
       '<path d="M16 4.2c-4.6 0-7.4 3.4-7.4 8.2 0 2.5.9 4.5 2.2 5.8 1.6-1.1 3.3-1.8 5.2-1.8s3.6.7 5.2 1.8c1.3-1.3 2.2-3.3 2.2-5.8 0-4.8-2.8-8.2-7.4-8.2z" fill="currentColor"/>' +
       '<path d="M19.4 13.2l6.4 2.1-6.4 1.6z" fill="currentColor"/>' +
+      '<g class="anim-doctor-eye">' +
       '<circle cx="13.4" cy="11.8" r="1.1" fill="var(--bg-0)"/>' +
-      '<circle cx="18.1" cy="11.4" r="1.1" fill="var(--bg-0)"/>'
+      '<circle cx="18.1" cy="11.4" r="1.1" fill="var(--bg-0)"/>' +
+      '</g>'
     )),
 
-    // full domed helm with a cross-shaped visor slit, pauldrons at the shoulders
+    // full domed helm with a cross-shaped visor slit that pulses like a HUD, pauldrons at the shoulders
     BODYGUARD: bust(
       '<circle cx="8.4" cy="20" r="2.1" fill="currentColor"/><circle cx="23.6" cy="20" r="2.1" fill="currentColor"/>',
       (
         '<path d="M16 4.6c-4.9 0-7.9 3.3-7.9 7.9 0 2.2.7 4 1.9 5.3 1.8-1.7 3.8-2.6 6-2.6s4.2.9 6 2.6c1.2-1.3 1.9-3.1 1.9-5.3 0-4.6-3-7.9-7.9-7.9z" fill="currentColor"/>' +
-        '<path d="M16 8.6v6.4M12.8 11.8h6.4" stroke="var(--bg-0)" stroke-width="1.3"/>'
+        '<path class="anim-visor" d="M16 8.6v6.4M12.8 11.8h6.4" stroke="var(--bg-0)" stroke-width="1.3"/>'
       )
     ),
 
-    // fedora with a creased crown + a necktie
+    // fedora with a creased crown that tips + a necktie
     GODFATHER: bust('', (
       '<path d="M16 18.4l-1.4 2.8L16 26.2l1.4-5z" fill="var(--bg-0)" opacity="0.85"/>' +
+      '<g class="anim-tilt-slow">' +
       '<ellipse cx="16" cy="9" rx="10" ry="1.9" fill="currentColor"/>' +
       '<rect x="11" y="3.6" width="10" height="6" rx="3" fill="currentColor"/>' +
-      '<path d="M16 4.2v5.2" stroke="var(--bg-0)" stroke-width="0.9"/>'
+      '<path d="M16 4.2v5.2" stroke="var(--bg-0)" stroke-width="0.9"/>' +
+      '</g>'
     )),
 
-    // flat newsboy cap with a small front peak — a rung below the Godfather's fedora
+    // flat newsboy cap with a small front peak that tips — a rung below the Godfather's fedora
     MAFIOSO: bust('', (
+      '<g class="anim-tilt-fast">' +
       '<rect x="10.6" y="6.2" width="10.8" height="4.6" rx="2.3" fill="currentColor"/>' +
       '<ellipse cx="11.2" cy="9.6" rx="3.1" ry="1.3" fill="currentColor"/>' +
-      '<circle cx="16" cy="6" r="0.9" fill="currentColor"/>'
+      '<circle cx="16" cy="6" r="0.9" fill="currentColor"/>' +
+      '</g>'
     )),
 
-    // three-point cap with bells, drawn behind the head so the face still reads
+    // three-point belled cap that sways, drawn behind the head so the face still reads
     JESTER: bust((
+      '<g class="anim-jester-sway">' +
       '<path d="M16 13c-2.6-3.4-5.3-8.6-9.5-9.6 1.7 3.9 1.7 8 3.4 10.8z" fill="currentColor"/>' +
       '<path d="M16 13c.9-5.4.4-9.6 0-11.6-.9 2-1.4 6.2 0 11.6z" fill="currentColor"/>' +
       '<path d="M16 13c2.6-3.4 5.3-8.6 9.5-9.6-1.7 3.9-1.7 8-3.4 10.8z" fill="currentColor"/>' +
-      '<circle cx="6.5" cy="3.4" r="1.4" fill="currentColor"/><circle cx="16" cy="1.4" r="1.4" fill="currentColor"/><circle cx="25.5" cy="3.4" r="1.4" fill="currentColor"/>'
+      '<circle cx="6.5" cy="3.4" r="1.4" fill="currentColor"/><circle cx="16" cy="1.4" r="1.4" fill="currentColor"/><circle cx="25.5" cy="3.4" r="1.4" fill="currentColor"/>' +
+      '</g>'
     ), ''),
 
-    // rough burlap hood: slit eyes, a stitched jagged mouth
+    // rough burlap hood: slit eyes that narrow, a stitched jagged mouth that clenches
     SERIAL_KILLER: bust('', (
       '<path d="M16 4.4c-4.4 0-7.2 3.1-7.2 7.5 0 2.5.9 4.6 2.2 5.9 1.7-1.1 3.3-1.7 5-1.7s3.3.6 5 1.7c1.3-1.3 2.2-3.4 2.2-5.9 0-4.4-2.8-7.5-7.2-7.5z" fill="currentColor"/>' +
-      '<path d="M12.2 11.2l2 .7M19.8 11.2l-2 .7" stroke="var(--bg-0)" stroke-width="1.1"/>' +
-      '<path d="M12.6 15.6l1-.9 1 .9 1-.9 1 .9 1-.9 1 .9 1-.9" stroke="var(--bg-0)" stroke-width="0.85" fill="none"/>'
+      '<path class="anim-killer-eyes" d="M12.2 11.2l2 .7M19.8 11.2l-2 .7" stroke="var(--bg-0)" stroke-width="1.1"/>' +
+      '<path class="anim-killer-mouth" d="M12.6 15.6l1-.9 1 .9 1-.9 1 .9 1-.9 1 .9 1-.9" stroke="var(--bg-0)" stroke-width="0.85" fill="none"/>'
     )),
   };
 

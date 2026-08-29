@@ -306,6 +306,15 @@
       if (el) el.scrollTop = el.scrollHeight;
     });
 
+    // The background scene sits outside #app (so it survives the innerHTML
+    // rebuild above), so it needs its own explicit sync: swap it to a day
+    // look whenever we're actually in an active day phase, night otherwise.
+    const sceneEl = document.querySelector('.scene-layer');
+    if (sceneEl) {
+      const isDay = !!(room && room.started && room.phase === 'day');
+      sceneEl.classList.toggle('phase-day', isDay);
+    }
+
     wireEvents();
 
     if (wasNoteFocused) {

@@ -25,15 +25,31 @@
         <path d="M1215,140 q5,-7 10,0 q5,-7 10,0"/>
         <path d="M1150,145 q4,-6 8,0 q4,-6 8,0"/>
       </g>
-      <circle class="scene-moon" cx="1310" cy="78" r="30" fill="currentColor" opacity="0.85"/>
-      <circle class="scene-moon-cut" cx="1324" cy="70" r="26" fill="#0d0e14"/>
-      <!-- distant tree line -->
-      <g class="scene-trees" fill="currentColor" opacity="0.5">
-        <path d="M60,230 L64,150 L50,168 L64,150 L58,120 L64,150 L72,130 L66,152 L70,230 Z"/>
-        <path d="M1430,235 L1435,145 L1418,166 L1435,145 L1427,110 L1435,145 L1446,124 L1438,148 L1442,235 Z"/>
-        <path d="M1520,240 L1523,175 L1510,192 L1523,175 L1517,150 L1523,175 L1531,160 L1525,178 L1528,240 Z"/>
+      <!-- the sun shares the moon's slot in the sky; CSS swaps them
+           depending on whether the room is in an active day phase. The
+           show/hide toggle lives on an outer, unanimated wrapper — each
+           body's own shimmer animation runs on the inner element, so the
+           two don't fight over the opacity property. -->
+      <g class="scene-sun-vis">
+        <g class="scene-sun">
+          <circle cx="1310" cy="78" r="24" fill="currentColor"/>
+          <g stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity="0.7">
+            <path d="M1310,30v14M1310,110v14M1358,78h-14M1262,78h14"/>
+            <path d="M1344,44l-10,10M1276,112l-10,10M1344,112l-10,-10M1276,44l-10,10"/>
+          </g>
+        </g>
       </g>
-      <!-- little church on the hill -->
+      <g class="scene-moon-vis">
+        <circle class="scene-moon" cx="1310" cy="78" r="30" fill="currentColor" opacity="0.85"/>
+        <circle class="scene-moon-cut" cx="1324" cy="70" r="26" fill="#0d0e14"/>
+      </g>
+      <!-- distant tree line, each tree sways on its own -->
+      <g class="scene-trees" fill="currentColor" opacity="0.5">
+        <path class="scene-tree tree-a" d="M60,230 L64,150 L50,168 L64,150 L58,120 L64,150 L72,130 L66,152 L70,230 Z"/>
+        <path class="scene-tree tree-b" d="M1430,235 L1435,145 L1418,166 L1435,145 L1427,110 L1435,145 L1446,124 L1438,148 L1442,235 Z"/>
+        <path class="scene-tree tree-c" d="M1520,240 L1523,175 L1510,192 L1523,175 L1517,150 L1523,175 L1531,160 L1525,178 L1528,240 Z"/>
+      </g>
+      <!-- little church on the hill, with one flickering lit window -->
       <g class="scene-church" fill="currentColor" opacity="0.62">
         <rect x="180" y="170" width="72" height="62" />
         <path d="M172,170 L216,120 L260,170 Z"/>
@@ -41,6 +57,13 @@
         <path d="M210,68 h12 M216,60 v20"/>
         <rect x="203" y="196" width="16" height="36"/>
         <rect x="228" y="196" width="14" height="14"/>
+      </g>
+      <g class="scene-lantern-vis"><circle class="scene-lantern" cx="235" cy="203" r="3.2" fill="currentColor"/></g>
+      <!-- a small cluster of graves on the rise below the church -->
+      <g class="scene-graveyard" fill="currentColor" opacity="0.5">
+        <rect x="860" y="206" width="20" height="26" rx="10"/>
+        <rect x="892" y="214" width="16" height="18" rx="8"/>
+        <path d="M924,232 v-22 M916,216 h16" stroke="currentColor" stroke-width="4" stroke-linecap="round" fill="none"/>
       </g>
       <!-- gallows on the far rise, kept as bare structure only -->
       <g class="scene-gallows" stroke="currentColor" stroke-width="5" stroke-linecap="round" opacity="0.55" fill="none">
