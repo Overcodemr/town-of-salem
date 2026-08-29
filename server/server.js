@@ -54,9 +54,12 @@ const ACTION_TYPES = new Set([
   'cast_vote',
   'retract_vote',
   'submit_night_action',
+  'jail_select',
+  'reveal_mayor',
   'send_chat',
-  'send_mafia_chat',
+  'send_coven_chat',
   'send_dead_chat',
+  'send_jail_chat',
   'play_again',
   'update_note',
 ]);
@@ -121,6 +124,8 @@ function handleMessage(conn, msg) {
     dayDurationSec: msg.dayDurationSec,
     nightDurationSec: msg.nightDurationSec,
     targetId: msg.targetId,
+    secondTargetId: msg.secondTargetId,
+    mode: msg.mode,
     text: msg.text,
   };
 

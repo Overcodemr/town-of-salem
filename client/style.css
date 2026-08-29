@@ -203,6 +203,8 @@ input[type="text"]:focus { border-color: var(--gold); }
 .player-list li > span:first-child { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .player-list li.self { border: 1px solid var(--gold); }
 .host-badge { font-family: var(--font-heading); font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--bg-0); background: var(--gold); padding: 2px 7px; border-radius: 10px; font-weight: 700; }
+.mayor-badge { font-family: var(--font-heading); font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--bg-0); background: var(--gold-bright); padding: 2px 7px; border-radius: 10px; font-weight: 700; margin-left: 4px; }
+.unique-tag { font-size: 0.58rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-1); border: 1px solid var(--border); border-radius: 6px; padding: 1px 5px; margin-left: 6px; vertical-align: middle; }
 
 /* ---------- role medallions & player avatars (custom SVG iconography —
    see icons.js — instead of flat colored dots/emoji) ---------- */
@@ -312,10 +314,12 @@ input[type="text"]:focus { border-color: var(--gold); }
 .chat-form input[type="text"] { flex: 1; }
 .chat-form .btn { width: auto; padding: 10px 14px; }
 .chat-disabled-note { text-align: center; font-size: 0.76rem; color: var(--text-1); padding: 10px 12px; border-top: 1px solid var(--border); font-style: italic; }
-.chat-panel-mafia { border-color: var(--red); }
-.chat-panel-mafia .label { padding: 8px 12px 0; margin: 0; color: var(--red-bright); }
+.chat-panel-mafia { border-color: #9a4fc0; }
+.chat-panel-mafia .label { padding: 8px 12px 0; margin: 0; color: #c17fe8; }
 .chat-panel-dead { border-color: #9a7fc4; }
 .chat-panel-dead .label { padding: 8px 12px 0; margin: 0; color: var(--purple); }
+.chat-panel-jail { border-color: #6b7a99; }
+.chat-panel-jail .label { padding: 8px 12px 0; margin: 0; color: #9db0d6; }
 .panel-label-icon { display: inline-flex; width: 13px; height: 13px; vertical-align: -2px; margin-right: 5px; }
 .player-list li.dead { opacity: 0.7; }
 .vote-count { font-size: 0.72rem; color: var(--gold-bright); }
@@ -333,8 +337,8 @@ input[type="text"]:focus { border-color: var(--gold); }
 @keyframes winner-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
 @media (prefers-reduced-motion: reduce) { .winner-banner-icon { animation: none; } }
 .winner-banner.winner-town { background: radial-gradient(ellipse at top, rgba(79,154,106,0.18), rgba(79,154,106,0.05)); border-color: var(--green); color: #7fd19c; }
-.winner-banner.winner-mafia { background: radial-gradient(ellipse at top, rgba(182,72,63,0.18), rgba(182,72,63,0.05)); border-color: var(--red); color: #e39189; }
-.winner-banner.winner-serial_killer, .winner-banner.winner-jester { background: radial-gradient(ellipse at top, rgba(154,127,196,0.18), rgba(154,127,196,0.05)); border-color: #9a7fc4; color: #c4aee8; }
+.winner-banner.winner-coven { background: radial-gradient(ellipse at top, rgba(154,79,192,0.2), rgba(154,79,192,0.05)); border-color: #9a4fc0; color: #c17fe8; }
+.winner-banner.winner-serial_killer, .winner-banner.winner-jester, .winner-banner.winner-arsonist, .winner-banner.winner-executioner { background: radial-gradient(ellipse at top, rgba(154,127,196,0.18), rgba(154,127,196,0.05)); border-color: #9a7fc4; color: #c4aee8; }
 .winner-banner.winner-draw { background: radial-gradient(ellipse at top, rgba(169,170,192,0.14), rgba(169,170,192,0.04)); border-color: var(--text-1); color: var(--text-1); }
 .connection-banner { text-align: center; font-size: 0.75rem; color: var(--text-1); }
 .notepad-card { border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; background: var(--bg-0); }
@@ -357,10 +361,10 @@ input[type="text"]:focus { border-color: var(--gold); }
   .lobby-grid { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 22px; align-items: start; }
   .game-col-right .chat-panel:last-child,
   .game-col-right .chat-panel-dead { margin-bottom: 0; }
-  .game-col .chat-log, .chat-panel-mafia .chat-log, .chat-panel-dead .chat-log { max-height: 280px; }
+  .game-col .chat-log, .chat-panel-mafia .chat-log, .chat-panel-dead .chat-log, .chat-panel-jail .chat-log { max-height: 280px; }
 }
 @media (min-width: 1300px) {
-  .game-col .chat-log, .chat-panel-mafia .chat-log, .chat-panel-dead .chat-log { max-height: 360px; }
+  .game-col .chat-log, .chat-panel-mafia .chat-log, .chat-panel-dead .chat-log, .chat-panel-jail .chat-log { max-height: 360px; }
 }
 
 /* ---------- small-viewport tightening (avoid clipped/cramped UI) ---------- */

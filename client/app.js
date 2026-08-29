@@ -14,18 +14,35 @@
   const MIN_NIGHT_SEC = 15;
   const MAX_NIGHT_SEC = 180;
 
+  // A curated, adapted set of real Town of Salem 2 roles — real names,
+  // real factions, real headline mechanic. See server/gameLogic.js for
+  // the mechanics themselves; this is just the display-side mirror.
   const ROLE_DEFS = {
     VILLAGER: { name: 'Villager', faction: 'Town', color: '#4f9a6a', desc: 'No special ability. Find the threats and vote them out by day.' },
     SHERIFF: { name: 'Sheriff', faction: 'Town', color: '#4f9a6a', desc: 'Each night, investigate one player: you’ll learn whether they read as suspicious.' },
-    DOCTOR: { name: 'Doctor', faction: 'Town', color: '#4f9a6a', desc: 'Each night, heal one player (including yourself) to protect them from an attack.' },
-    BODYGUARD: { name: 'Bodyguard', faction: 'Town', color: '#4f9a6a', desc: 'Each night, guard one other player. If they’re attacked, you fight off the attacker and die in their place.' },
-    GODFATHER: { name: 'Godfather', faction: 'Mafia', color: '#b6483f', desc: 'Leads the Mafia. Each night, choose the Mafia’s kill target (the Mafioso’s choice wins if you disagree).' },
-    MAFIOSO: { name: 'Mafioso', faction: 'Mafia', color: '#b6483f', desc: 'Carries out the Godfather’s kill order. Each night, choose who the Mafia kills.' },
-    JESTER: { name: 'Jester', faction: 'Neutral', color: '#9a7fc4', desc: 'Wins alone if the town lynches them during the day.' },
-    SERIAL_KILLER: { name: 'Serial Killer', faction: 'Neutral', color: '#9a7fc4', desc: 'A lone killer. Each night, choose someone to murder. Wins by being the last one standing.' },
+    INVESTIGATOR: { name: 'Investigator', faction: 'Town', color: '#4f9a6a', desc: 'Each night, search a player’s house: learn if they committed Murder, were Trespassing on an enemy, or show No Crime.' },
+    LOOKOUT: { name: 'Lookout', faction: 'Town', color: '#4f9a6a', desc: 'Each night, watch a player and see everyone who visits them.' },
+    BODYGUARD: { name: 'Bodyguard', faction: 'Town', color: '#4f9a6a', desc: 'Each night, guard one other player. A direct attack on them is cancelled and struck back at the attacker instead.' },
+    CLERIC: { name: 'Cleric', faction: 'Town', color: '#4f9a6a', desc: 'Each night, cast a barrier on a player, granting them Powerful Defense against attacks that night.' },
+    JAILOR: { name: 'Jailor', faction: 'Town', color: '#4f9a6a', desc: 'By day, choose someone to jail for the night — they can’t act, and no one can reach them. You may execute your prisoner with a Powerful attack (3 uses; not Night 1). Execute a Town member and you lose the cell for good.' },
+    VIGILANTE: { name: 'Vigilante', faction: 'Town', color: '#4f9a6a', desc: 'Load your gun one night, then fire it another (3 bullets total; not Night 1). Shoot a Town member and your gun goes silent forever.' },
+    MAYOR: { name: 'Mayor', faction: 'Town', color: '#4f9a6a', desc: 'From Day 2 on, you may reveal yourself publicly to gain extra vote weight for the rest of the game.' },
+    ARCHMAGE: { name: 'Archmage', faction: 'Coven', color: '#9a4fc0', desc: 'Wields the Coven’s Necronomicon. Each night, deal a Basic attack to one player — and it makes you read Innocent to a Sheriff.' },
+    WITCH: { name: 'Witch', faction: 'Coven', color: '#9a4fc0', desc: 'Each night, control a player and force their ability onto a second target of your choosing. You learn the role you controlled.' },
+    EXECUTIONER: { name: 'Executioner', faction: 'Neutral', color: '#9a7fc4', desc: 'Bound at random to a Town player. Win the instant the town lynches them. If they die any other way, you become a Jester instead.' },
+    JESTER: { name: 'Jester', faction: 'Neutral', color: '#9a7fc4', desc: 'Wins alone if the town lynches them during the day — and their Haunt claims one guilty voter from beyond.' },
+    SERIAL_KILLER: { name: 'Serial Killer', faction: 'Neutral', color: '#9a7fc4', desc: 'A lone killer with a Basic attack every night. Reads Innocent to a Sheriff. Wins by being the last one standing.' },
+    ARSONIST: { name: 'Arsonist', faction: 'Neutral', color: '#9a7fc4', desc: 'Douse players in gasoline each night, then Ignite them all at once for an Unstoppable attack that bypasses protection.' },
   };
-  const ROLE_ORDER = ['SHERIFF', 'DOCTOR', 'BODYGUARD', 'GODFATHER', 'MAFIOSO', 'JESTER', 'SERIAL_KILLER'];
-  const NIGHT_ACTION_ROLES = ['SHERIFF', 'DOCTOR', 'BODYGUARD', 'GODFATHER', 'MAFIOSO', 'SERIAL_KILLER'];
+  const ROLE_ORDER = ['SHERIFF', 'INVESTIGATOR', 'LOOKOUT', 'BODYGUARD', 'CLERIC', 'JAILOR', 'VIGILANTE', 'MAYOR', 'ARCHMAGE', 'WITCH', 'EXECUTIONER', 'JESTER', 'SERIAL_KILLER', 'ARSONIST'];
+  const UNIQUE_ROLES = ['JAILOR', 'MAYOR', 'ARCHMAGE', 'WITCH', 'EXECUTIONER'];
+  const NIGHT_ACTION_ROLES = ['SHERIFF', 'INVESTIGATOR', 'LOOKOUT', 'BODYGUARD', 'CLERIC', 'JAILOR', 'VIGILANTE', 'ARCHMAGE', 'WITCH', 'SERIAL_KILLER', 'ARSONIST'];
+  const COVEN_ROLES = ['ARCHMAGE', 'WITCH'];
+  // Roles whose simple night action may legally target themselves.
+  const SELF_TARGETABLE_ROLES = ['CLERIC'];
+  // Roles that use the plain "click a player" single-target night panel —
+  // everyone else (Vigilante, Arsonist, Jailor, Witch) gets bespoke UI.
+  const SIMPLE_TARGET_ROLES = ['SHERIFF', 'INVESTIGATOR', 'LOOKOUT', 'BODYGUARD', 'CLERIC', 'ARCHMAGE', 'SERIAL_KILLER'];
 
   const IDENTITY_KEY = 'tos_identity_v1';
   const SESSION_KEY = 'tos_lobby_session_v1';
@@ -109,6 +126,7 @@
   let lastSentNote = null; // guards against re-sending/re-broadcasting an unchanged note
   let noteDebounceTimer = null;
   let noteSaveState = 'idle'; // 'idle' | 'pending' | 'saved'
+  let witchPendingControl = null; // client-only: first click of the Witch's two-step target picker
 
   // ---------- WebSocket plumbing ----------
   function wsUrl() {
@@ -197,19 +215,27 @@
     return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
   }
 
+  function voteWeight(p) {
+    return p.mayorRevealed ? 3 : 1;
+  }
+
   function describeWinnerHeadline(winner) {
     if (winner.type === 'TOWN') return 'TOWN WINS';
-    if (winner.type === 'MAFIA') return 'MAFIA WINS';
+    if (winner.type === 'COVEN') return 'THE COVEN WINS';
     if (winner.type === 'SERIAL_KILLER') return 'THE SERIAL KILLER WINS';
+    if (winner.type === 'ARSONIST') return 'THE ARSONIST WINS';
     if (winner.type === 'JESTER') return escapeHtml(winner.name).toUpperCase() + ' THE JESTER WINS';
+    if (winner.type === 'EXECUTIONER') return escapeHtml(winner.name).toUpperCase() + ' THE EXECUTIONER WINS';
     return 'NO ONE WINS';
   }
 
   function winnerIconHtml(winner) {
     if (winner.type === 'TOWN') return GameIcons.crown();
-    if (winner.type === 'MAFIA') return GameIcons.mask();
+    if (winner.type === 'COVEN') return GameIcons.coven();
     if (winner.type === 'SERIAL_KILLER') return GameIcons.role('SERIAL_KILLER');
+    if (winner.type === 'ARSONIST') return GameIcons.role('ARSONIST');
     if (winner.type === 'JESTER') return GameIcons.role('JESTER');
+    if (winner.type === 'EXECUTIONER') return GameIcons.role('EXECUTIONER');
     return GameIcons.skull();
   }
 
@@ -226,7 +252,7 @@
 
   // A player's avatar medallion: a plain silhouette while their role is
   // unknown to us, their actual role icon once it's been revealed (self,
-  // dead, game-ended, or a mafia teammate — server/redact.js decides what
+  // dead, game-ended, or a coven teammate — server/redact.js decides what
   // we're even sent), and a skull once they're dead.
   function avatarHtml(p) {
     const isDead = p.alive === false;
@@ -271,6 +297,9 @@
       lastSentNote = null;
       noteSaveState = 'idle';
     }
+    if (!room || !room.started || room.phase !== 'night') {
+      witchPendingControl = null;
+    }
 
     if (!room) {
       app.innerHTML =
@@ -301,7 +330,7 @@
       renderActiveGame(app);
     }
 
-    ['chat-log', 'mafia-chat-log', 'dead-chat-log'].forEach((id) => {
+    ['chat-log', 'coven-chat-log', 'dead-chat-log', 'jail-chat-log'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.scrollTop = el.scrollHeight;
     });
@@ -345,10 +374,11 @@
       const roleRows = ROLE_ORDER.map((id) => {
         const def = ROLE_DEFS[id];
         const count = localRoleConfig[id] || 0;
+        const isUnique = UNIQUE_ROLES.indexOf(id) !== -1;
         return (
           '<div class="role-row"><div class="role-row-info">' +
           roleMedallionHtml(id, 'sm') +
-          '<span class="role-name">' + def.name + '</span>' +
+          '<span class="role-name">' + def.name + (isUnique ? ' <span class="unique-tag">unique</span>' : '') + '</span>' +
           '<span class="role-faction">' + def.faction + '</span></div>' +
           '<div class="role-stepper">' +
           '<button type="button" class="stepper-btn" data-role="' + id + '" data-delta="-1">−</button>' +
@@ -530,6 +560,99 @@
       footnote();
   }
 
+  // Builds the target-picker buttons shared by every "click a living
+  // player" night action (Sheriff, Investigator, Lookout, Bodyguard,
+  // Cleric, Archmage, Serial Killer).
+  function targetButtonsHtml(myRoleId, selectedId, dataAttr) {
+    const includeSelf = SELF_TARGETABLE_ROLES.indexOf(myRoleId) !== -1;
+    return room.players.filter((p) => p.alive !== false && (includeSelf || p.id !== myPlayerId)).map((p) => {
+      const selected = selectedId === p.id;
+      return '<button type="button" class="vote-btn' + (selected ? ' vote-btn-active' : '') + '" data-' + dataAttr + '="' + p.id + '">' +
+        escapeHtml(p.name) + (p.id === myPlayerId ? ' (yourself)' : '') + (selected ? ' ✓' : '') + '</button>';
+    }).join('');
+  }
+
+  // Builds the whole night-action panel body for whichever role `me`
+  // holds. Bespoke roles (Vigilante, Arsonist, Jailor, Witch) get their
+  // own layouts; everyone else shares the simple target-list pattern.
+  function nightActionBodyHtml(me, myRoleId, myRoleDef) {
+    const myTarget = room.myNightAction;
+    const myMode = room.myNightActionMode;
+
+    if (SIMPLE_TARGET_ROLES.indexOf(myRoleId) !== -1) {
+      const buttons = targetButtonsHtml(myRoleId, myTarget, 'night-target');
+      const lockedName = myTarget ? (room.players.find((p) => p.id === myTarget) || {}).name : null;
+      return (
+        '<div class="night-target-list">' + buttons + '</div>' +
+        (lockedName ? '<p class="hint">Locked in on <strong>' + escapeHtml(lockedName) + '</strong> — pick someone else to change your mind.</p>' : '<p class="hint">Pick a target before the timer runs out, or you\'ll do nothing tonight.</p>')
+      );
+    }
+
+    if (myRoleId === 'VIGILANTE') {
+      const bullets = me.vigilanteBullets != null ? me.vigilanteBullets : 0;
+      const loaded = !!me.vigilanteLoaded;
+      const isNight1 = (room.dayNumber || 1) === 1;
+      let html = '<p class="hint">Bullets left: <strong>' + bullets + '</strong>' + (loaded ? ' • gun loaded and ready' : '') + '</p>';
+      html += '<div class="night-target-list"><button type="button" class="vote-btn' + (myMode === 'load' ? ' vote-btn-active' : '') + '" data-vigi-load>' + (myMode === 'load' ? 'Loading tonight ✓' : 'Load your gun (spend the night)') + '</button></div>';
+      if (bullets > 0 && !isNight1) {
+        const buttons = targetButtonsHtml(myRoleId, myMode === 'shoot' ? myTarget : null, 'vigi-target');
+        html += '<p class="hint" style="margin-top:10px">Or shoot tonight instead (only works if you loaded on an earlier night):</p><div class="night-target-list">' + buttons + '</div>';
+      }
+      if (isNight1) html += '<p class="hint">Can’t shoot on the first night — load up instead.</p>';
+      return html;
+    }
+
+    if (myRoleId === 'ARSONIST') {
+      const doused = !!me.doused;
+      let html = doused ? '<p class="hint">You’ve been doused in gasoline yourself.</p>' : '';
+      const buttons = targetButtonsHtml(myRoleId, myMode === 'douse' ? myTarget : null, 'arson-target');
+      html += '<div class="night-target-list">' + buttons + '</div>';
+      html += '<p class="hint" style="margin-top:10px">Or set everyone doused so far ablaze — Unstoppable, bypasses protection:</p>';
+      html += '<div class="night-target-list"><button type="button" class="vote-btn' + (myMode === 'ignite' ? ' vote-btn-active' : '') + '" data-arson-ignite>' + (myMode === 'ignite' ? 'Igniting tonight ✓' : 'Ignite') + '</button></div>';
+      return html;
+    }
+
+    if (myRoleId === 'JAILOR') {
+      if (!room.myPrisonerId) {
+        return '<p class="hint">No one is in your cell tonight.</p>';
+      }
+      const prisonerName = room.myPrisonerName || 'your prisoner';
+      const isNight1 = (room.dayNumber || 1) === 1;
+      const charges = me.executeCharges != null ? me.executeCharges : 0;
+      const locked = !!me.executeLocked;
+      let html = '<p class="hint">Tonight’s prisoner: <strong>' + escapeHtml(prisonerName) + '</strong> — executions left: <strong>' + charges + '</strong></p>';
+      if (locked) {
+        html += '<p class="hint">You executed a Town member — your cell stands empty for the rest of the game.</p>';
+      } else if (isNight1) {
+        html += '<p class="hint">Can’t execute on the first night.</p>';
+      } else if (!charges) {
+        html += '<p class="hint">You’re out of executions.</p>';
+      } else {
+        html += '<div class="night-target-list"><button type="button" class="vote-btn' + (myMode === 'execute' ? ' vote-btn-active' : '') + '" data-jailor-execute>' + (myMode === 'execute' ? 'Executing tonight ✓' : 'Execute ' + escapeHtml(prisonerName)) + '</button></div>';
+      }
+      return html;
+    }
+
+    if (myRoleId === 'WITCH') {
+      const controlledId = myTarget || witchPendingControl;
+      const controlButtons = targetButtonsHtml(myRoleId, controlledId, 'witch-control');
+      let html = '<p class="hint">Step 1 — control:</p><div class="night-target-list">' + controlButtons + '</div>';
+      if (controlledId) {
+        const redirectButtons = room.players.filter((p) => p.alive !== false && p.id !== myPlayerId && p.id !== controlledId).map((p) => {
+          const selected = room.myNightActionSecondTarget === p.id;
+          return '<button type="button" class="vote-btn' + (selected ? ' vote-btn-active' : '') + '" data-witch-redirect="' + p.id + '">' + escapeHtml(p.name) + (selected ? ' ✓' : '') + '</button>';
+        }).join('');
+        html += '<p class="hint" style="margin-top:10px">Step 2 — force their ability onto:</p><div class="night-target-list">' + redirectButtons + '</div>';
+      }
+      if (myTarget && room.myNightActionSecondTarget) {
+        html += '<p class="hint">Locked in — pick a new Step 1 target to change your mind.</p>';
+      }
+      return html;
+    }
+
+    return '<p class="hint">Your role has no night action. Get some sleep.</p>';
+  }
+
   function renderActiveGame(app) {
     const me = room.players.find((p) => p.id === myPlayerId);
     const myRoleId = (me && me.role) || 'VILLAGER';
@@ -552,37 +675,65 @@
     const remainingMs = Math.max(0, (room.phaseEndsAt || Date.now()) - Date.now());
     const votes = room.votes || {};
     const myVoteTarget = votes[myPlayerId];
-    const livingCount = room.players.filter((p) => p.alive !== false).length;
-    const majorityNeeded = Math.floor(livingCount / 2) + 1;
+    const livingPlayers = room.players.filter((p) => p.alive !== false);
+    const totalWeight = livingPlayers.reduce((sum, p) => sum + voteWeight(p), 0);
+    const majorityNeeded = Math.floor(totalWeight / 2) + 1;
     const voteTally = {};
-    Object.keys(votes).forEach((voterId) => { voteTally[votes[voterId]] = (voteTally[votes[voterId]] || 0) + 1; });
+    Object.keys(votes).forEach((voterId) => {
+      const voter = room.players.find((p) => p.id === voterId);
+      const t = votes[voterId];
+      voteTally[t] = (voteTally[t] || 0) + (voter ? voteWeight(voter) : 1);
+    });
 
     const hasNightAction = !!me && NIGHT_ACTION_ROLES.indexOf(myRoleId) !== -1;
-    const myNightTarget = room.myNightAction;
-    // A mafia teammate's role is only ever included in this player's own
-    // view when they themselves are alive Mafia — see server/redact.js.
-    const mafiaTeammate = (myRoleId === 'GODFATHER' || myRoleId === 'MAFIOSO')
-      ? room.players.find((p) => p.id !== myPlayerId && p.alive !== false && (p.role === 'GODFATHER' || p.role === 'MAFIOSO'))
+    // A coven teammate's role is only ever included in this player's own
+    // view when they themselves are alive Coven — see server/redact.js.
+    const covenTeammate = COVEN_ROLES.indexOf(myRoleId) !== -1
+      ? room.players.find((p) => p.id !== myPlayerId && p.alive !== false && COVEN_ROLES.indexOf(p.role) !== -1)
       : null;
+
+    let executionerBannerHtml = '';
+    if (myRoleId === 'EXECUTIONER' && me && me.executionerTargetName) {
+      executionerBannerHtml = '<div class="banner">Your target: <strong>' + escapeHtml(me.executionerTargetName) + '</strong> — get the town to lynch them to win. If they die any other way, you become a Jester.</div>';
+    }
+
+    let mayorHtml = '';
+    if (myRoleId === 'MAYOR' && amIAlive) {
+      if (me.mayorRevealed) {
+        mayorHtml = '<div class="banner">You’re publicly revealed as Mayor — your vote counts for 3.</div>';
+      } else if (phase === 'day' && (room.dayNumber || 1) >= 2) {
+        mayorHtml = '<div class="role-config"><p class="label">Mayoral Power</p><button type="button" id="btn-mayor-reveal" class="btn btn-primary"' + (busy ? ' disabled' : '') + '>Reveal as Mayor</button><p class="hint">Gain extra vote weight for the rest of the game. This is public and can’t be undone.</p></div>';
+      } else {
+        mayorHtml = '<p class="hint">You can reveal yourself starting Day 2 for extra vote weight.</p>';
+      }
+    }
+
+    let jailDayHtml = '';
+    if (myRoleId === 'JAILOR' && amIAlive && phase === 'day') {
+      if (me.executeLocked) {
+        jailDayHtml = '<p class="hint">You executed a Town member — your cell stands empty for the rest of the game.</p>';
+      } else {
+        const buttons = targetButtonsHtml(myRoleId, room.myPrisonerId, 'jail-target');
+        jailDayHtml =
+          '<div class="role-config"><p class="label">Choose tonight’s prisoner</p>' +
+          '<div class="night-target-list">' + buttons + '</div>' +
+          '<div class="night-target-list"><button type="button" class="vote-btn' + (!room.myPrisonerId ? ' vote-btn-active' : '') + '" data-jail-target="">Jail no one tonight</button></div>' +
+          '</div>';
+      }
+    }
 
     let nightActionHtml = '';
     if (phase === 'night' && amIAlive) {
-      if (mafiaTeammate) {
-        nightActionHtml += '<div class="banner">Your fellow Mafia: <strong>' + escapeHtml(mafiaTeammate.name) + '</strong> (' + ROLE_DEFS[mafiaTeammate.role].name + ')</div>';
+      if (covenTeammate) {
+        nightActionHtml += '<div class="banner">Your fellow Coven member: <strong>' + escapeHtml(covenTeammate.name) + '</strong> (' + ROLE_DEFS[covenTeammate.role].name + ')</div>';
       }
-      if (hasNightAction) {
-        const targetOptions = room.players.filter((p) => p.alive !== false && (myRoleId === 'DOCTOR' || p.id !== myPlayerId));
-        const targetButtons = targetOptions.map((p) => {
-          const selected = myNightTarget === p.id;
-          return '<button type="button" class="vote-btn' + (selected ? ' vote-btn-active' : '') + '" data-night-target="' + p.id + '">' +
-            escapeHtml(p.name) + (p.id === myPlayerId ? ' (yourself)' : '') + (selected ? ' ✓' : '') + '</button>';
-        }).join('');
-        const lockedName = myNightTarget ? (room.players.find((p) => p.id === myNightTarget) || {}).name : null;
+      if (room.iAmJailed) {
+        nightActionHtml += '<div class="banner warn">You’re locked in a cell tonight — you can’t act, but you can talk to your Jailor below.</div>';
+      } else if (hasNightAction) {
         nightActionHtml +=
-          '<div class="role-config"><p class="label">Night Action — ' + myRoleDef.name + '</p>' +
+          '<div class="role-config" id="night-action-panel"><p class="label">Night Action — ' + myRoleDef.name + '</p>' +
           '<p class="hint" style="margin-top:0">' + escapeHtml(myRoleDef.desc) + '</p>' +
-          '<div class="night-target-list">' + targetButtons + '</div>' +
-          (lockedName ? '<p class="hint">Locked in on <strong>' + escapeHtml(lockedName) + '</strong> — pick someone else to change your mind.</p>' : '<p class="hint">Pick a target before the timer runs out, or you\'ll do nothing tonight.</p>') +
+          nightActionBodyHtml(me, myRoleId, myRoleDef) +
           '</div>';
       } else {
         nightActionHtml += '<p class="hint">Your role has no night action. Get some sleep.</p>';
@@ -595,12 +746,25 @@
         nightReportHtml += '<div class="banner">🔍 Last night you investigated <strong>' + escapeHtml(me.lastInvestigation.targetName) + '</strong>: ' +
           (me.lastInvestigation.suspicious ? '<strong style="color:var(--red)">suspicious</strong>.' : 'not suspicious.') + '</div>';
       }
+      if (me.lastInvestigatorResult && me.lastInvestigatorResult.day === room.dayNumber) {
+        nightReportHtml += '<div class="banner">🔎 You searched <strong>' + escapeHtml(me.lastInvestigatorResult.targetName) + '</strong>’s house: <strong>' + escapeHtml(me.lastInvestigatorResult.verdict) + '</strong>.</div>';
+      }
+      if (me.lastLookout && me.lastLookout.day === room.dayNumber) {
+        const names = me.lastLookout.visitorNames || [];
+        nightReportHtml += '<div class="banner">👁 You watched <strong>' + escapeHtml(me.lastLookout.targetName) + '</strong>: ' +
+          (names.length ? 'visited by ' + names.map(escapeHtml).join(', ') + '.' : 'no one visited them.') + '</div>';
+      }
       if (me.lastHealResult && me.lastHealResult.day === room.dayNumber) {
         const hr = me.lastHealResult;
         const hrText = hr.wasAttacked
-          ? (hr.saved ? 'they were attacked and you saved them!' : 'they were attacked and you couldn’t save them.')
+          ? (hr.saved ? 'they were attacked and your barrier saved them!' : 'they were attacked and your barrier couldn’t save them.')
           : 'they weren’t attacked last night.';
-        nightReportHtml += '<div class="banner">💉 Last night you healed <strong>' + escapeHtml(hr.targetName) + '</strong> — ' + hrText + '</div>';
+        nightReportHtml += '<div class="banner">✚ Last night you barriered <strong>' + escapeHtml(hr.targetName) + '</strong> — ' + hrText + '</div>';
+      }
+      if (me.lastWitchResult && me.lastWitchResult.day === room.dayNumber) {
+        const wr = me.lastWitchResult;
+        const controlledDef = ROLE_DEFS[wr.targetRole] || ROLE_DEFS.VILLAGER;
+        nightReportHtml += '<div class="banner">🕯 You controlled <strong>' + escapeHtml(wr.targetName) + '</strong> (' + controlledDef.name + ') and forced their ability elsewhere.</div>';
       }
     }
 
@@ -614,13 +778,13 @@
       chatFormHtml = '<p class="chat-disabled-note">Chat opens again when the sun comes up.</p>';
     }
 
-    let mafiaPanelHtml = '';
-    if (room.mafiaChat) {
-      mafiaPanelHtml =
-        '<div class="chat-panel chat-panel-mafia"><p class="label"><span class="panel-label-icon">' + GameIcons.mask() + '</span>Mafia Chat (private to the Mafia)</p>' +
-        '<div class="chat-log" id="mafia-chat-log">' + chatEntriesHtml(room.mafiaChat) + '</div>' +
-        '<div class="chat-form"><input id="input-mafia-chat" type="text" maxlength="' + MAX_CHAT_LEN + '" placeholder="Talk to your fellow Mafia…" autocomplete="off" />' +
-        '<button id="btn-send-mafia-chat" class="btn btn-primary"' + (busy ? ' disabled' : '') + '>Send</button></div></div>';
+    let covenPanelHtml = '';
+    if (room.covenChat) {
+      covenPanelHtml =
+        '<div class="chat-panel chat-panel-mafia"><p class="label"><span class="panel-label-icon">' + GameIcons.coven() + '</span>Coven Chat (private to the Coven)</p>' +
+        '<div class="chat-log" id="coven-chat-log">' + chatEntriesHtml(room.covenChat) + '</div>' +
+        '<div class="chat-form"><input id="input-coven-chat" type="text" maxlength="' + MAX_CHAT_LEN + '" placeholder="Talk to your fellow Coven…" autocomplete="off" />' +
+        '<button id="btn-send-coven-chat" class="btn btn-primary"' + (busy ? ' disabled' : '') + '>Send</button></div></div>';
     }
 
     let deadPanelHtml = '';
@@ -632,11 +796,20 @@
         '<button id="btn-send-dead-chat" class="btn btn-primary"' + (busy ? ' disabled' : '') + '>Send</button></div></div>';
     }
 
+    let jailPanelHtml = '';
+    if (room.jailChat) {
+      jailPanelHtml =
+        '<div class="chat-panel chat-panel-jail"><p class="label"><span class="panel-label-icon">' + GameIcons.role('JAILOR') + '</span>Jail Cell (private to the Jailor and their prisoner)</p>' +
+        '<div class="chat-log" id="jail-chat-log">' + chatEntriesHtml(room.jailChat) + '</div>' +
+        '<div class="chat-form"><input id="input-jail-chat" type="text" maxlength="' + MAX_CHAT_LEN + '" placeholder="Speak through the bars…" autocomplete="off" />' +
+        '<button id="btn-send-jail-chat" class="btn btn-primary"' + (busy ? ' disabled' : '') + '>Send</button></div></div>';
+    }
+
     const playersVoteHtml = room.players.map((p) => {
       const self = p.id === myPlayerId;
       const isDead = p.alive === false;
       const count = voteTally[p.id] || 0;
-      const nameHtml = escapeHtml(p.name) + (self ? ' (you)' : '');
+      const nameHtml = escapeHtml(p.name) + (self ? ' (you)' : '') + (p.mayorRevealed ? ' <span class="mayor-badge">Mayor</span>' : '');
       if (isDead) {
         const deadRoleDef = ROLE_DEFS[p.role] || ROLE_DEFS.VILLAGER;
         return '<li class="dead"><span>' + avatarHtml(p) + '<s>' + nameHtml + '</s> <span class="hint" style="margin:0">— was the ' + deadRoleDef.name + '</span></span>' + deadNoteHtml(p) + '</li>';
@@ -678,20 +851,24 @@
       '<p class="role-desc">' + escapeHtml(myRoleDef.desc) + '</p>' +
       '</div>' +
       '</div>' +
+      executionerBannerHtml +
       notepadCardHtml(me, amIAlive) +
       '<p class="label">Roles in this game</p>' +
       '<div class="role-list-summary">' + roleListHtml + '</div>' +
       (!amIAlive ? '<div class="banner warn">You’ve been eliminated. You can keep watching, but you can’t vote, chat, or act anymore.</div>' : '') +
       nightReportHtml +
+      mayorHtml +
+      jailDayHtml +
       nightActionHtml +
       '</div>' +
       '<div class="game-col game-col-right">' +
       '<div class="chat-panel"><div class="chat-log" id="chat-log">' + chatEntriesHtml(room.chat) + '</div>' + chatFormHtml + '</div>' +
-      mafiaPanelHtml +
+      covenPanelHtml +
       deadPanelHtml +
+      jailPanelHtml +
       '</div>' +
       '</div>' +
-      (phase === 'day' ? '<p class="hint">Majority to lynch right now: ' + majorityNeeded + ' of ' + livingCount + ' living players.</p>' : '') +
+      (phase === 'day' ? '<p class="hint">Majority to lynch right now: ' + majorityNeeded + ' vote weight (' + livingPlayers.length + ' living players' + (totalWeight !== livingPlayers.length ? ', ' + totalWeight + ' total weight' : '') + ').</p>' : '') +
       '<div class="players-panel"><p class="label">Players</p><ul class="player-list">' + playersVoteHtml + '</ul></div>' +
       '<button id="btn-leave" class="btn btn-ghost"' + (busy ? ' disabled' : '') + '>Leave Game</button>' +
       (lastError ? '<p class="error-text">' + escapeHtml(lastError) + '</p>' : '') +
@@ -760,7 +937,8 @@
           const roleId = btn.getAttribute('data-role');
           const delta = parseInt(btn.getAttribute('data-delta'), 10);
           if (!localRoleConfig) localRoleConfig = loadRoleConfig();
-          localRoleConfig[roleId] = Math.max(0, (localRoleConfig[roleId] || 0) + delta);
+          const cap = UNIQUE_ROLES.indexOf(roleId) !== -1 ? 1 : 99;
+          localRoleConfig[roleId] = Math.max(0, Math.min(cap, (localRoleConfig[roleId] || 0) + delta));
           saveRoleConfig(localRoleConfig);
           renderApp();
         });
@@ -807,8 +985,9 @@
     });
 
     wireChatForm(byId, 'input-chat', 'btn-send-chat', 'send_chat');
-    wireChatForm(byId, 'input-mafia-chat', 'btn-send-mafia-chat', 'send_mafia_chat');
+    wireChatForm(byId, 'input-coven-chat', 'btn-send-coven-chat', 'send_coven_chat');
     wireChatForm(byId, 'input-dead-chat', 'btn-send-dead-chat', 'send_dead_chat');
+    wireChatForm(byId, 'input-jail-chat', 'btn-send-jail-chat', 'send_jail_chat');
 
     const noteEl = byId('input-note');
     if (noteEl) {
@@ -832,12 +1011,43 @@
           else if (actionType === 'retract') send({ type: 'retract_vote' });
         });
       }
-      const nightTargetListEl = document.querySelector('.night-target-list');
-      if (nightTargetListEl) {
-        nightTargetListEl.addEventListener('click', (e) => {
-          const btn = e.target.closest ? e.target.closest('[data-night-target]') : null;
-          if (!btn) return;
-          send({ type: 'submit_night_action', targetId: btn.getAttribute('data-night-target') });
+
+      const nightPanelEl = byId('night-action-panel');
+      if (nightPanelEl) {
+        nightPanelEl.addEventListener('click', (e) => {
+          const el = e.target;
+          if (!el.closest) return;
+          let btn = el.closest('[data-night-target]');
+          if (btn) { send({ type: 'submit_night_action', targetId: btn.getAttribute('data-night-target') }); return; }
+          btn = el.closest('[data-vigi-load]');
+          if (btn) { send({ type: 'submit_night_action', mode: 'load' }); return; }
+          btn = el.closest('[data-vigi-target]');
+          if (btn) { send({ type: 'submit_night_action', mode: 'shoot', targetId: btn.getAttribute('data-vigi-target') }); return; }
+          btn = el.closest('[data-arson-target]');
+          if (btn) { send({ type: 'submit_night_action', mode: 'douse', targetId: btn.getAttribute('data-arson-target') }); return; }
+          btn = el.closest('[data-arson-ignite]');
+          if (btn) { send({ type: 'submit_night_action', mode: 'ignite' }); return; }
+          btn = el.closest('[data-jailor-execute]');
+          if (btn) { send({ type: 'submit_night_action', mode: 'execute' }); return; }
+          btn = el.closest('[data-witch-control]');
+          if (btn) { witchPendingControl = btn.getAttribute('data-witch-control'); renderApp(); return; }
+          btn = el.closest('[data-witch-redirect]');
+          if (btn) {
+            const controlledId = room.myNightAction || witchPendingControl;
+            if (controlledId) send({ type: 'submit_night_action', targetId: controlledId, secondTargetId: btn.getAttribute('data-witch-redirect') });
+            witchPendingControl = null;
+            return;
+          }
+        });
+      }
+
+      const jailDayEl = document.querySelector('.game-col-left');
+      if (jailDayEl) {
+        jailDayEl.addEventListener('click', (e) => {
+          const btn = e.target.closest ? e.target.closest('[data-jail-target]') : null;
+          if (btn) { send({ type: 'jail_select', targetId: btn.getAttribute('data-jail-target') || null }); return; }
+          const mayorBtn = e.target.closest ? e.target.closest('#btn-mayor-reveal') : null;
+          if (mayorBtn) { send({ type: 'reveal_mayor' }); }
         });
       }
     }
