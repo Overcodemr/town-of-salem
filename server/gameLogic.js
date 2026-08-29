@@ -26,6 +26,7 @@ const MIN_NIGHT_SEC = 15;
 const MAX_NIGHT_SEC = 180;
 const MAX_CHAT_LEN = 300;
 const MAX_CHAT_HISTORY = 200;
+const MAX_NOTE_LEN = 200;
 
 // Starter role pool. VILLAGER is not listed here — it's the automatic
 // filler for any player who isn't assigned one of these "special" roles.
@@ -167,7 +168,8 @@ function resolveNight(r) {
       const p = r.players.find((pp) => pp.id === id);
       if (!p) return;
       const def = ROLE_DEFS[p.role] || ROLE_DEFS.VILLAGER;
-      r.chat.push({ id: uuid(), system: true, text: p.name + ' was found dead this morning. They were the ' + def.name + '.', ts: Date.now() });
+      const noteSuffix = p.note ? ' Their notepad: “' + p.note + '”' : '';
+      r.chat.push({ id: uuid(), system: true, text: p.name + ' was found dead this morning. They were the ' + def.name + '.' + noteSuffix, ts: Date.now() });
     });
   }
 
@@ -289,6 +291,7 @@ function reducer(st, action) {
     r4.players.forEach((p, idx) => {
       p.role = poolResult.pool[idx];
       p.alive = true;
+      p.note = '';
       delete p.lastInvestigation;
       delete p.lastHealResult;
     });
@@ -318,6 +321,7 @@ function reducer(st, action) {
     r10.players.forEach((p) => {
       delete p.role;
       delete p.alive;
+      delete p.note;
       delete p.lastInvestigation;
       delete p.lastHealResult;
     });
@@ -397,7 +401,8 @@ function reducer(st, action) {
       lynched.alive = false;
       if (!r7.chat) r7.chat = [];
       const lynchedRoleDef = ROLE_DEFS[lynched.role] || ROLE_DEFS.VILLAGER;
-      r7.chat.push({ id: uuid(), system: true, text: lynched.name + ' was lynched by a majority vote. They were the ' + lynchedRoleDef.name + '.', ts: Date.now() });
+      const lynchedNoteSuffix = lynched.note ? ' Their notepad: “' + lynched.note + '”' : '';
+      r7.chat.push({ id: uuid(), system: true, text: lynched.name + ' was lynched by a majority vote. They were the ' + lynchedRoleDef.name + '.' + lynchedNoteSuffix, ts: Date.now() });
       r7.votes = {};
 
       if (lynched.role === 'JESTER') {
@@ -453,6 +458,20 @@ function reducer(st, action) {
     if (!r9.nightActions) r9.nightActions = {};
     r9.nightActions[action.playerId] = action.targetId;
     return { state: ns9 };
+  }
+
+  if (action.type === 'update_note') {
+    const room13 = findMyRoom(st, action.playerId);
+    if (!room13 || !room13.started) return { error: 'You are not in an active game.' };
+    if (room13.phase === 'ended') return { error: 'The game has ended — your notepad is locked in.' };
+    const author13 = room13.players.find((p) => p.id === action.playerId);
+    if (!author13 || author13.alive === false) return { error: 'The dead can’t edit their notepad — it’s already been revealed.' };
+    const note13 = String(action.text || '').slice(0, MAX_NOTE_LEN);
+    const ns13 = cloneState(st);
+    const r13 = ns13.rooms[room13.code];
+    const p13 = r13.players.find((p) => p.id === action.playerId);
+    p13.note = note13;
+    return { state: ns13 };
   }
 
   if (action.type === 'send_chat') {
@@ -544,6 +563,7 @@ module.exports = {
   MAX_NAME_LEN,
   MAX_CHAT_LEN,
   MAX_CHAT_HISTORY,
+  MAX_NOTE_LEN,
   DAY_DURATION_SEC,
   NIGHT_DURATION_SEC,
   MIN_DAY_SEC,

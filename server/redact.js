@@ -11,6 +11,7 @@
 //  - other players' night-action targets (nightActions dict is never sent
 //    whole; each viewer gets only their own submitted target back)
 //  - lastInvestigation / lastHealResult (private results, self only)
+//  - personal notepad (revealed on death, at game end, or to its own owner)
 //  - mafiaChat (alive Mafia only)
 //  - deadChat (dead players only)
 
@@ -29,6 +30,11 @@ function redactPlayer(p, room, viewerId, viewerIsAliveMafia) {
 
   const revealRole = isSelf || isDead || gameEnded || isTeammateRevealToMafia;
   if (revealRole && p.role) out.role = p.role;
+
+  // The notepad is private while its owner is alive — revealed to everyone
+  // once they die (or the game ends), same as their role.
+  const revealNote = isSelf || isDead || gameEnded;
+  if (revealNote && typeof p.note === 'string') out.note = p.note;
 
   if (isSelf) {
     if (p.lastInvestigation) out.lastInvestigation = p.lastInvestigation;

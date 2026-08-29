@@ -6,6 +6,7 @@
   // everything itself; these just drive the UI) ----------
   const MAX_NAME_LEN = 20;
   const MAX_CHAT_LEN = 300;
+  const MAX_NOTE_LEN = 200;
   const DAY_DURATION_SEC = 90;
   const NIGHT_DURATION_SEC = 45;
   const MIN_DAY_SEC = 30;
@@ -104,6 +105,10 @@
   let busy = false;
   let localRoleConfig = null;
   let localTimerConfig = null;
+  let myNoteDraft = null; // null = not yet initialized for this round from the server
+  let lastSentNote = null; // guards against re-sending/re-broadcasting an unchanged note
+  let noteDebounceTimer = null;
+  let noteSaveState = 'idle'; // 'idle' | 'pending' | 'saved'
 
   // ---------- WebSocket plumbing ----------
   function wsUrl() {
@@ -210,6 +215,24 @@
   function renderApp() {
     const app = document.getElementById('app');
 
+    // renderApp() fully rebuilds the DOM on every server push (including
+    // ones triggered by other players' actions), which would otherwise
+    // yank focus and reset the caret out of the notepad textarea mid-type.
+    // Remember it here and restore it below once the new DOM exists.
+    const activeEl = document.activeElement;
+    const wasNoteFocused = !!activeEl && activeEl.id === 'input-note';
+    const noteCaretPos = wasNoteFocused ? activeEl.selectionStart : null;
+
+    // A fresh round (back in the lobby, or not in a room at all) means any
+    // locally-held notepad draft is stale — the server clears everyone's
+    // note on start_game, so re-initialize from the server next time the
+    // notepad renders instead of leaking last round's text into this one.
+    if (!room || !room.started) {
+      myNoteDraft = null;
+      lastSentNote = null;
+      noteSaveState = 'idle';
+    }
+
     if (!room) {
       app.innerHTML =
         '<header class="brand"><h1>TOWN <span>of</span> SALEM</h1>' +
@@ -246,6 +269,15 @@
     });
 
     wireEvents();
+
+    if (wasNoteFocused) {
+      const freshNoteEl = document.getElementById('input-note');
+      if (freshNoteEl) {
+        freshNoteEl.focus({ preventScroll: true });
+        const pos = noteCaretPos != null ? Math.min(noteCaretPos, freshNoteEl.value.length) : freshNoteEl.value.length;
+        freshNoteEl.setSelectionRange(pos, pos);
+      }
+    }
   }
 
   function renderLobby(app) {
@@ -344,6 +376,74 @@
     }).join('');
   }
 
+  function deadNoteHtml(p) {
+    if (!p || !p.note) return '';
+    return '<div class="dead-note">🗒 “' + escapeHtml(p.note) + '”</div>';
+  }
+
+  function notepadCardHtml(me, amIAlive) {
+    if (!me) return '';
+    if (!amIAlive) {
+      // Once you're dead your notepad is locked in and already visible to
+      // everyone else too — show it read-only instead of an editor.
+      const note = me.note || '';
+      return (
+        '<div class="notepad-card"><p class="label">Your Notepad (revealed)</p>' +
+        '<p class="notepad-locked' + (note ? '' : ' notepad-empty') + '">' +
+        (note ? escapeHtml(note) : 'You didn’t write anything.') + '</p></div>'
+      );
+    }
+    if (myNoteDraft === null) {
+      myNoteDraft = typeof me.note === 'string' ? me.note : '';
+      lastSentNote = myNoteDraft;
+    }
+    const len = myNoteDraft.length;
+    const savedLabel = noteSaveState === 'pending' ? 'Saving…' : (noteSaveState === 'saved' ? 'Saved' : '');
+    return (
+      '<div class="notepad-card"><p class="label">Your Notepad (private — revealed to everyone if you die)</p>' +
+      '<textarea id="input-note" class="notepad-textarea" maxlength="' + MAX_NOTE_LEN + '" placeholder="Suspicions, reads, a plan for tomorrow…">' + escapeHtml(myNoteDraft) + '</textarea>' +
+      '<div class="notepad-meta"><span class="notepad-saved-hint">' + savedLabel + '</span>' +
+      '<span class="notepad-counter' + (len >= MAX_NOTE_LEN ? ' notepad-counter-near' : '') + '">' + len + ' / ' + MAX_NOTE_LEN + '</span></div>' +
+      '</div>'
+    );
+  }
+
+  function updateNoteMeta() {
+    const counterEl = document.querySelector('.notepad-counter');
+    if (counterEl) {
+      const len = myNoteDraft ? myNoteDraft.length : 0;
+      counterEl.textContent = len + ' / ' + MAX_NOTE_LEN;
+      counterEl.classList.toggle('notepad-counter-near', len >= MAX_NOTE_LEN);
+    }
+    const savedHintEl = document.querySelector('.notepad-saved-hint');
+    if (savedHintEl) savedHintEl.textContent = 'Editing…';
+  }
+
+  function scheduleNoteSend() {
+    noteSaveState = 'pending';
+    clearTimeout(noteDebounceTimer);
+    noteDebounceTimer = setTimeout(flushNoteSend, 700);
+  }
+
+  function flushNoteSend() {
+    clearTimeout(noteDebounceTimer);
+    if (myNoteDraft === null || !room || !room.started) return;
+    // Renders can re-trigger a blur (this textarea's DOM node gets replaced
+    // on every server push, including the room_state this very save
+    // causes), so without this guard an unchanged note would re-send
+    // itself forever. Only actually talk to the server when the draft has
+    // changed since the last thing we sent.
+    if (myNoteDraft === lastSentNote) {
+      noteSaveState = 'saved';
+      return;
+    }
+    lastSentNote = myNoteDraft;
+    send({ type: 'update_note', text: myNoteDraft });
+    noteSaveState = 'saved';
+    const savedHintEl = document.querySelector('.notepad-saved-hint');
+    if (savedHintEl) savedHintEl.textContent = 'Saved';
+  }
+
   function renderEndScreen(app) {
     const winner = room.winner || { type: 'DRAW' };
     const winnerClass = 'winner-' + winner.type.toLowerCase();
@@ -356,7 +456,9 @@
       return (
         '<li class="' + (self ? 'self' : '') + (isDead ? ' dead' : '') + '"><span>' +
         (isDead ? '💀 <s>' : '') + escapeHtml(p.name) + (self ? ' (you)' : '') + (isDead ? '</s>' : '') +
-        ' <span class="hint" style="margin:0">— ' + def.name + ' (' + def.faction + ')</span></span></li>'
+        ' <span class="hint" style="margin:0">— ' + def.name + ' (' + def.faction + ')</span></span>' +
+        deadNoteHtml(p) +
+        '</li>'
       );
     }).join('');
 
@@ -487,7 +589,7 @@
       const nameHtml = escapeHtml(p.name) + (self ? ' (you)' : '');
       if (isDead) {
         const deadRoleDef = ROLE_DEFS[p.role] || ROLE_DEFS.VILLAGER;
-        return '<li class="dead"><span>💀 <s>' + nameHtml + '</s> <span class="hint" style="margin:0">— was the ' + deadRoleDef.name + '</span></span></li>';
+        return '<li class="dead"><span>💀 <s>' + nameHtml + '</s> <span class="hint" style="margin:0">— was the ' + deadRoleDef.name + '</span></span>' + deadNoteHtml(p) + '</li>';
       }
       let voteControls = '';
       if (phase === 'day' && amIAlive && !self) {
@@ -520,6 +622,7 @@
       '<span class="role-faction-big" style="color:' + myRoleDef.color + '">' + myRoleDef.faction + '</span>' +
       '<p class="role-desc">' + escapeHtml(myRoleDef.desc) + '</p>' +
       '</div>' +
+      notepadCardHtml(me, amIAlive) +
       '<p class="label">Roles in this game</p>' +
       '<div class="role-list-summary">' + roleListHtml + '</div>' +
       (!amIAlive ? '<div class="banner warn">You’ve been eliminated. You can keep watching, but you can’t vote, chat, or act anymore.</div>' : '') +
@@ -650,6 +753,17 @@
     wireChatForm(byId, 'input-chat', 'btn-send-chat', 'send_chat');
     wireChatForm(byId, 'input-mafia-chat', 'btn-send-mafia-chat', 'send_mafia_chat');
     wireChatForm(byId, 'input-dead-chat', 'btn-send-dead-chat', 'send_dead_chat');
+
+    const noteEl = byId('input-note');
+    if (noteEl) {
+      noteEl.addEventListener('input', () => {
+        myNoteDraft = noteEl.value.slice(0, MAX_NOTE_LEN);
+        if (noteEl.value !== myNoteDraft) noteEl.value = myNoteDraft;
+        updateNoteMeta();
+        scheduleNoteSend();
+      });
+      noteEl.addEventListener('blur', flushNoteSend);
+    }
 
     if (room.started) {
       const playerListEl = document.querySelector('.players-panel .player-list');

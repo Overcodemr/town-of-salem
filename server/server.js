@@ -58,6 +58,7 @@ const ACTION_TYPES = new Set([
   'send_mafia_chat',
   'send_dead_chat',
   'play_again',
+  'update_note',
 ]);
 
 function send(conn, message) {

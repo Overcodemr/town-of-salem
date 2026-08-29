@@ -130,6 +130,11 @@ purposes:
   players only.
 - **Mafia-only chat**, sent only to living Godfather/Mafioso sockets.
 - **Dead-players' chat**, sent only to eliminated players' sockets.
+- **Personal notepad**, up to 200 characters, private to you while you're
+  alive — nobody else's socket ever receives it. The moment you die (night
+  kill or lynch) or the game ends, it's revealed to everyone: it shows up
+  next to your name for the rest of the round and gets quoted in the death
+  announcement in Town chat.
 - Majority-vote lynching: once votes for one player reach a majority of the
   living, they're lynched, their role is revealed to everyone, and the game
   moves to Night. Votes reset each new day; you can retract before a
